@@ -129,6 +129,24 @@ Notes:
 - Like Celery, rerunning a job restarts it from the beginning. Only idempotent jobs are safe to rerun (not `notifications`).
 - Cost: 47 migrations and write traffic in the main `default` database. The queue is durable with the database, so a host crash does not lose it.
 
+## One-time jobs
+
+Both tools can run a job once: `task.defer(...)` in Procrastinate, `task.delay(...)` in Celery. Neither knows that a job already ran in an earlier deploy, so a second call queues it again. Two things are left to us.
+
+Run once:
+
+- Procrastinate keeps every job as a row, so a guard can check for an existing row. `start_backfill_lab_daily` refuses to start when any `backfill_lab_daily` row exists. `queueing_lock` only blocks a duplicate while the first is still waiting. Rows are removed by `remove_old_jobs` or a worker started with `--delete-jobs`, and the guard stops working after that.
+- Celery has no durable job history. The POC keeps results for one day, so the guard would need a marker in the database.
+- A Django data migration (`RunPython`) also runs once and is recorded in `django_migrations`. It runs at backend startup, so a heavy one blocks the deploy.
+
+Long jobs:
+
+- Both tools rerun an interrupted job from the beginning. A job that takes hours should run in chunks, and each chunk should be safe to repeat.
+- `backfill_lab_daily` in `procrastinate_tasks.py` is the example. Each job runs `recompute_lab_daily --day=<day>`, then defers the next day. A kill only repeats the current day, because the earlier days are finished rows.
+- On the dev stack, `start_backfill_lab_daily("2026-11-20", "2026-11-23")` ran four jobs in order and all ended `succeeded`. A second call raised `RuntimeError` and created no job. I did not kill the worker in the middle of a chain. Crash recovery was tested earlier on a single job.
+- Celery needs more setup for the same job. The POC `CELERY_TASK_TIME_LIMIT` of one hour would kill a long chunk, and `visibility_timeout` must be longer than the longest chunk.
+- Procrastinate has no time limit by default. A graceful stop waits for the running chunk, so a deploy takes as long as one chunk.
+
 ## Three-way comparison
 
 | | cron (current) | Celery + beat | Procrastinate |
@@ -200,3 +218,4 @@ When to pick something else:
 - Test `supercronic` as the zero-dependency baseline if the team wants it.
 - Fix the `delete_unused_hardware_status` stack depth failure.
 - Decide who owns the `retry_stalled_jobs` alert.
+- Test a worker kill in the middle of a chunked job.

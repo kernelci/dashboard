@@ -1,8 +1,10 @@
 import os
+from datetime import date, timedelta
 
 from django.core.management import call_command
 from procrastinate import RetryStrategy
 from procrastinate.contrib.django import app
+from procrastinate.contrib.django.models import ProcrastinateJob
 
 from kernelCI_app.helpers.logger import log_message
 
@@ -42,3 +44,21 @@ async def retry_stalled_jobs(timestamp: int):
     ):
         log_message(f"Retrying stalled job {job.id} ({job.task_name})")
         await app.job_manager.retry_job(job)
+
+
+# One-time job in chunks: one day per job, and each job defers the next one.
+# A crash only repeats the current day, because every chunk is a durable row.
+# recompute_lab_daily is DELETE + INSERT per day, so repeating a day is safe.
+@app.task(name="backfill_lab_daily", queueing_lock="backfill_lab_daily", retry=RETRY)
+def backfill_lab_daily(day: str, until: str):
+    call_command("recompute_lab_daily", f"--day={day}")
+    next_day = date.fromisoformat(day) + timedelta(days=1)
+    if next_day <= date.fromisoformat(until):
+        backfill_lab_daily.defer(day=next_day.isoformat(), until=until)
+
+
+def start_backfill_lab_daily(since: str, until: str):
+    """Start the chain once. Refuses if any chunk already exists, whatever its status."""
+    if ProcrastinateJob.objects.filter(task_name="backfill_lab_daily").exists():
+        raise RuntimeError("backfill_lab_daily already started")
+    backfill_lab_daily.defer(day=since, until=until)
