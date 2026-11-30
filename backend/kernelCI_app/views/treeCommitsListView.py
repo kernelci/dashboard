@@ -7,7 +7,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from kernelCI_app.constants.localization import ClientStrings
-from kernelCI_app.helpers.errorHandling import create_api_error_response
+from kernelCI_app.helpers.errorHandling import (
+    create_api_error_response,
+    missing_tree_current,
+    version_at_least,
+)
 from kernelCI_app.queries.tree import get_tree_commits
 from kernelCI_app.typeModels.treeCommits import (
     TreeCommitsListQueryParameters,
@@ -16,6 +20,8 @@ from kernelCI_app.typeModels.treeCommits import (
 
 
 class TreeCommitsListView(APIView):
+    has_missing_resource = True
+
     @extend_schema(
         parameters=[TreeCommitsListQueryParameters],
         responses=TreeCommitsListResponse,
@@ -41,6 +47,18 @@ class TreeCommitsListView(APIView):
         )
 
         if not commits:
+            missing = missing_tree_current(
+                request,
+                origin=query_params.origin,
+                tree_name=tree_name,
+                git_branch=git_branch,
+                commit_hash=None,
+                git_url=query_params.git_url,
+            )
+            if missing is not None:
+                return missing
+            if version_at_least(request):
+                return Response([])
             return create_api_error_response(
                 status_code=HTTPStatus.OK,
                 error_message=ClientStrings.TREE_COMMITS_HISTORY_NOT_FOUND,

@@ -5,6 +5,7 @@ from unittest.mock import patch
 from django.test import SimpleTestCase
 from rest_framework.test import APIRequestFactory
 
+from kernelCI_app.constants.localization import ClientStrings
 from kernelCI_app.views.hardwareDetailsSummaryView import HardwareDetailsSummary
 
 SUMMARY_ROW = {
@@ -54,12 +55,14 @@ class TestHardwareDetailsSummarySkipTwinQuery(SimpleTestCase):
             ("1", "next", "https://git.kernel.org", "master", "def456", "maestro"),
         ]
 
-    def _post(self, body, *, in_registry=False):
+    def _post(self, body, *, in_registry=False, version=None):
         request = self.factory.post(
             "/hardware/test_hardware/summary",
             data=json.dumps(body),
             content_type="application/json",
         )
+        if version is not None:
+            request.version = version
         with (
             patch(REGISTRY_PATCH, return_value=in_registry),
             patch(
@@ -132,6 +135,54 @@ class TestHardwareDetailsSummarySkipTwinQuery(SimpleTestCase):
 
         self.assertEqual(response.status_code, HTTPStatus.OK)
         self.assertTrue(response.data["common"]["in_registry"])
+
+    def test_empty_heads_keeps_legacy_error(self):
+        with (
+            patch(HEADS_PATCH, return_value=[]),
+            patch(QUERY_PATCH) as mock_query,
+            patch(
+                "kernelCI_app.helpers.errorHandling.hardware_retained"
+            ) as mock_retained,
+        ):
+            response = self._post(self._body())
+
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        self.assertEqual(response.data, {"error": ClientStrings.HARDWARE_NO_COMMITS})
+        mock_query.assert_not_called()
+        mock_retained.assert_not_called()
+
+    def test_v2_unknown_hardware_is_404(self):
+        with (
+            patch(HEADS_PATCH, return_value=[]),
+            patch(QUERY_PATCH) as mock_query,
+            patch(
+                "kernelCI_app.helpers.errorHandling.hardware_retained",
+                return_value=False,
+            ),
+        ):
+            response = self._post(self._body(), version="v2")
+
+        self.assertEqual(response.status_code, HTTPStatus.NOT_FOUND)
+        self.assertEqual(response.data["resource"], "hardware")
+        self.assertEqual(response.data["error"], ClientStrings.HARDWARE_NOT_FOUND)
+        mock_query.assert_not_called()
+
+    def test_v2_known_hardware_with_no_heads_is_empty_summary(self):
+        with (
+            patch(HEADS_PATCH, return_value=[]),
+            patch(QUERY_PATCH) as mock_query,
+            patch(
+                "kernelCI_app.helpers.errorHandling.hardware_retained",
+                return_value=True,
+            ),
+        ):
+            response = self._post(self._body(), version="v2")
+
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        self.assertNotIn("error", response.data)
+        self.assertEqual(response.data["summary"]["builds"]["status"]["PASS"], 0)
+        self.assertEqual(response.data["common"]["trees"], [])
+        mock_query.assert_not_called()
 
     def test_second_query_when_sql_differs(self):
         cases = {

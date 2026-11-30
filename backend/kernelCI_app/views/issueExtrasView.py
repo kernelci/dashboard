@@ -9,7 +9,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from kernelCI_app.constants.localization import ClientStrings
-from kernelCI_app.helpers.errorHandling import create_api_error_response
+from kernelCI_app.helpers.errorHandling import (
+    create_api_error_response,
+    empty_instead_of_error,
+)
 from kernelCI_app.helpers.issueExtras import (
     process_issues_extra_details,
 )
@@ -72,9 +75,10 @@ class IssueExtraDetails(APIView):
         )
 
         if not self.processed_detailed_issues:
-            return create_api_error_response(
+            return empty_instead_of_error(
+                request,
                 error_message=ClientStrings.ISSUE_NO_EXTRA_DETAILS,
-                status_code=HTTPStatus.OK,
+                empty={"issues": {}},
             )
 
         try:

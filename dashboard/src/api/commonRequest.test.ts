@@ -58,3 +58,60 @@ describe.each(['get', 'post'] as const)('RequestData.%s', method => {
     await expect(request(data)).resolves.toEqual(data);
   });
 });
+
+describe('v2 contract', () => {
+  it('sends unversioned api calls to v2', async () => {
+    let seen = '';
+    await RequestData.get('/api/tree/', {
+      adapter: async config => {
+        seen = config.url ?? '';
+        return {
+          data: [],
+          status: 200,
+          statusText: 'OK',
+          headers: {},
+          config,
+        };
+      },
+    });
+    expect(seen).toBe('/api/v2/tree/');
+  });
+
+  it('leaves a later api version alone', async () => {
+    let seen = '';
+    await RequestData.get('/api/v3/tree/', {
+      adapter: async config => {
+        seen = config.url ?? '';
+        return {
+          data: [],
+          status: 200,
+          statusText: 'OK',
+          headers: {},
+          config,
+        };
+      },
+    });
+    expect(seen).toBe('/api/v3/tree/');
+  });
+
+  it('turns a 404 body into a missing-resource error', async () => {
+    const body = { error: 'Build not found', resource: 'build' };
+    const error: unknown = await RequestData.get('/api/build/missing', {
+      adapter: async config => ({
+        data: body,
+        status: 404,
+        statusText: 'Not Found',
+        headers: {},
+        config,
+      }),
+    }).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ApiError);
+    if (!(error instanceof ApiError)) {
+      throw new Error('Expected an API error');
+    }
+    expect(error.message).toBe('404:Build not found');
+    expect(error.data).toEqual(body);
+    expect(retryHandler()(0, error)).toBe(false);
+  });
+});

@@ -218,7 +218,7 @@ class TestTreeDetailsSummaryRollupFallback(SimpleTestCase):
         mock_get_builds.return_value = []
 
         with patch(
-            "kernelCI_app.views.treeDetailsSummaryView.get_tree_not_found",
+            "kernelCI_app.helpers.errorHandling.get_tree_not_found",
             return_value=None,
         ):
             response = self.view.get(self._make_request(), commit_hash=COMMIT_HASH)

@@ -7,7 +7,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from kernelCI_app.constants.localization import ClientStrings
-from kernelCI_app.helpers.errorHandling import create_api_error_response
+from kernelCI_app.helpers.errorHandling import (
+    create_api_error_response,
+    missing_resource,
+    version_at_least,
+)
 from kernelCI_app.queries.test import get_test_status_history
 from kernelCI_app.typeModels.databases import FAIL_STATUS, PASS_STATUS
 from kernelCI_app.typeModels.testDetails import (
@@ -18,6 +22,8 @@ from kernelCI_app.typeModels.testDetails import (
 
 
 class TestStatusHistory(APIView):
+    has_missing_resource = True
+
     # TODO: create unit tests for this method
     def process_test_status_history(
         self, *, status_history: list[dict]
@@ -79,8 +85,13 @@ class TestStatusHistory(APIView):
         )
 
         if len(status_history_response) == 0:
-            # This endpoint should always return at least 1 item (the current test),
-            # if the result has no items it means that the request was wrong
+            # An empty history means no test matched. v1 keeps that as a bad request.
+            if version_at_least(request):
+                return missing_resource(
+                    request,
+                    {"error": ClientStrings.TEST_STATUS_HISTORY_NOT_FOUND},
+                    resource="test",
+                )
             return create_api_error_response(
                 error_message=ClientStrings.TEST_STATUS_HISTORY_NOT_FOUND
             )
