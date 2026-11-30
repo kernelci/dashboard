@@ -651,7 +651,7 @@ def get_hardware_details_data(
     boot_labs: Optional[set[str]] = None,
     test_labs: Optional[set[str]] = None,
 ):
-    cache_key = "hardwareDetailsFullDataByCheckoutV4"
+    cache_key = "hardwareDetailsFullDataByCheckoutV5"
 
     tests_cache_params = {
         "hardware_id": hardware_id,
@@ -700,7 +700,7 @@ def get_hardware_build_data(
     checkout_origins: Optional[list[str]] = None,
     build_labs: Optional[set[str]] = None,
 ):
-    cache_key = "hardwareDetailsBuildDataByCheckoutV3"
+    cache_key = "hardwareDetailsBuildDataByCheckoutV4"
     cache_params = {
         "hardware_id": hardware_id,
         "build_origins": build_origins,
@@ -779,7 +779,7 @@ def _checkout_match(
     end_date=None,
     checkout_origins: Optional[list[str]] = None,
 ):
-    """A hash pins one checkout. No hash uses the listing's daily checkout ids.
+    """A hash pins one checkout. No hash uses that tree's daily checkout ids.
 
     A mix keeps daily ids for the unpinned trees and the hash for the pinned ones.
     """
@@ -806,13 +806,7 @@ def _checkout_match(
         )
         daily_params = [hardware_id, hardware_id, start_date, end_date, *origin_values]
         daily = _daily_checkout_ids("%s", "%s", "%s", origin_sql)
-    if window and not pinned:
-        parts.append(daily)
-        if named:
-            params.update(daily_params)
-        else:
-            params.extend(daily_params)
-    elif window:
+    if window:
         identity, extra = _in_values(
             "checkouts.tree_name, checkouts.git_repository_url, "
             "checkouts.git_repository_branch, checkouts.origin",
@@ -879,7 +873,7 @@ def get_hardware_details_summary(
     if tests_duration is None:
         tests_duration = (None, None)
 
-    cache_key = "hardwareDetailsSummaryByCheckoutV5"
+    cache_key = "hardwareDetailsSummaryByCheckoutV6"
 
     tests_cache_params = {
         "hardware_id": hardware_id,

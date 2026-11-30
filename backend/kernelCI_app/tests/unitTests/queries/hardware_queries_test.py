@@ -340,7 +340,16 @@ class TestQueryRecords:
         assert "hardware_daily_builds" not in executed_query
         assert "checkouts.git_commit_hash IN" not in executed_query
         assert "AND tests.origin" not in executed_query
-        assert params[-4:] == ["hardware", "hardware", START_DATE, END_DATE]
+        assert params[-8:] == [
+            "hardware",
+            "hardware",
+            START_DATE,
+            END_DATE,
+            "mainline",
+            "https://my_url.com",
+            "master",
+            "maestro",
+        ]
         assert "checkout_origin =" not in executed_query
         assert "abc123" not in params
         assert "tests.misc," in executed_query
@@ -376,7 +385,7 @@ class TestQueryRecords:
         )
         origin_query, origin_params = mock_cursor.execute.call_args[0]
         assert "AND checkout_origin = ANY(%s)" in origin_query
-        assert origin_params[-5:] == [
+        assert origin_params[-9:-4] == [
             "hardware",
             "hardware",
             START_DATE,
