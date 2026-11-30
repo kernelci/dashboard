@@ -79,16 +79,19 @@ jobs:
         run: |
           eval $(ssh-agent -s)
           echo "$SSH_KEY" | ssh-add - >/dev/null
-          ssh "${SSH_USER}@${SSH_HOST}" bash -s <<EOF
+          ssh "${SSH_USER}@${SSH_HOST}" \
+            "bash -s -- $(printf '%q' "$IMAGE_TAG") $(printf '%q' "$DASHBOARD_VERSION")" <<'EOF'
             set -euo pipefail
+            image_tag=$1
+            dashboard_version=$2
             rm -rf dashboard-staging
             git clone --filter=blob:none --depth 1 --no-checkout https://github.com/kernelci/dashboard.git dashboard-staging
             cp ~/.env-staging dashboard-staging/.env
             cd dashboard-staging
-            git fetch --depth 1 origin "${IMAGE_TAG}"
-            git checkout --detach "${IMAGE_TAG}"
+            git fetch --depth 1 origin "$image_tag"
+            git checkout --detach "$image_tag"
             sed -i '/^IMAGE_TAG=/d;/^DASHBOARD_VERSION=/d' .env
-            printf '\nIMAGE_TAG=%s\nDASHBOARD_VERSION=%s\n' '${IMAGE_TAG}' '${DASHBOARD_VERSION}' >> .env
+            printf '\nIMAGE_TAG=%s\nDASHBOARD_VERSION=%s\n' "$image_tag" "$dashboard_version" >> .env
             docker compose pull --policy=always
             docker compose up -d --remove-orphans --no-build
           EOF
