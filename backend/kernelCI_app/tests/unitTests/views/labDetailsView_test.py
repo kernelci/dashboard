@@ -12,6 +12,24 @@ class TestLabDetailsView(SimpleTestCase):
         self.factory = APIRequestFactory()
         self.url = "/labs/lava-demo/"
 
+    @patch("kernelCI_app.views.labDetailsView.Labs.objects")
+    @patch("kernelCI_app.views.labDetailsView.get_lab_test_summary")
+    @patch("kernelCI_app.views.labDetailsView.get_lab_build_rows")
+    def test_v2_blank_summary_missing_lab_is_404(
+        self, mock_builds, mock_tests, mock_labs
+    ):
+        mock_builds.return_value = []
+        mock_tests.return_value = {"statuses": [], "commits": []}
+        mock_labs.filter.return_value.exists.return_value = False
+        request = self.factory.get(
+            self.url,
+            {"origin": "maestro", "interval_in_days": "7"},
+        )
+        request.version = "v2"
+        response = LabDetailsView().get(request, lab_name="lava-demo")
+        self.assertEqual(response.status_code, HTTPStatus.NOT_FOUND)
+        self.assertEqual(response.data["resource"], "lab")
+
     @patch("kernelCI_app.views.labDetailsView.get_lab_test_summary")
     @patch("kernelCI_app.views.labDetailsView.get_lab_build_rows")
     def test_get_empty_lab_details(self, mock_builds, mock_tests):

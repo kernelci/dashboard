@@ -8,7 +8,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from kernelCI_app.constants.localization import ClientStrings
-from kernelCI_app.helpers.errorHandling import create_api_error_response
+from kernelCI_app.helpers.errorHandling import (
+    create_api_error_response,
+    missing_resource,
+    missing_tree_current,
+)
 from kernelCI_app.helpers.trees import sanitize_tree
 from kernelCI_app.management.commands.helpers.summary import (
     TreeKey,
@@ -24,6 +28,8 @@ from kernelCI_app.typeModels.treeReport import (
 
 
 class TreeReport(APIView):
+    has_missing_resource = True
+
     @extend_schema(
         responses=TreeReportResponse,
         parameters=[TreeReportQueryParameters],
@@ -65,9 +71,20 @@ class TreeReport(APIView):
             tree_name=params.tree_name or None,
         )
         if not records:
-            return create_api_error_response(
-                error_message=ClientStrings.TREE_NOT_FOUND_IN_INTERVAL,
-                status_code=HTTPStatus.OK,
+            missing = missing_tree_current(
+                request,
+                origin=origin,
+                tree_name=params.tree_name,
+                git_branch=git_branch,
+                commit_hash=None,
+                git_url=git_url,
+            )
+            if missing is not None:
+                return missing
+            return missing_resource(
+                request,
+                {"error": ClientStrings.TREE_NOT_FOUND_IN_INTERVAL},
+                resource="checkout",
             )
         record = records[0]
 

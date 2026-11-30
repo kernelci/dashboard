@@ -12,6 +12,7 @@ from kernelCI_app.constants.localization import ClientStrings
 from kernelCI_app.helpers.dateRange import resolve_date_range
 from kernelCI_app.helpers.errorHandling import (
     create_api_error_response,
+    empty_instead_of_error,
 )
 from kernelCI_app.helpers.filters import FilterParams
 from kernelCI_app.helpers.issueExtras import process_issues_extra_details
@@ -149,8 +150,14 @@ class IssueView(APIView):
         )
 
         if len(issue_records) == 0:
-            return create_api_error_response(
-                error_message=ClientStrings.NO_ISSUE_FOUND, status_code=HTTPStatus.OK
+            return empty_instead_of_error(
+                _request,
+                error_message=ClientStrings.NO_ISSUE_FOUND,
+                empty={
+                    "issues": [],
+                    "extras": {},
+                    "filters": {"origins": [], "culprits": [], "categories": []},
+                },
             )
 
         filtered_records = self._filter_records(issue_records=issue_records)

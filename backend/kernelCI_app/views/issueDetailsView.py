@@ -7,13 +7,17 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from kernelCI_app.constants.localization import ClientStrings
-from kernelCI_app.helpers.errorHandling import create_api_error_response
+from kernelCI_app.helpers.errorHandling import missing_resource
 from kernelCI_app.helpers.issueExtras import (
     assign_issue_per_tree,
     process_issues_extra_details,
 )
 from kernelCI_app.helpers.regzbot import regzbot_url_for_issue
-from kernelCI_app.queries.issues import get_issue_details, get_latest_issue_version
+from kernelCI_app.queries.issues import (
+    get_issue_details,
+    get_latest_issue_version,
+    issue_absence,
+)
 from kernelCI_app.typeModels.commonOpenApiParameters import ISSUE_ID_PATH_PARAM
 from kernelCI_app.typeModels.issueDetails import (
     IssueDetailsPathParameters,
@@ -23,6 +27,8 @@ from kernelCI_app.typeModels.issueDetails import (
 
 
 class IssueDetails(APIView):
+    has_missing_resource = True
+
     def __init__(self):
         self.processed_issue_extras = {}
 
@@ -46,9 +52,10 @@ class IssueDetails(APIView):
         if query_params.version is None:
             version_row = get_latest_issue_version(issue_id=path_params.issue_id)
             if version_row is None:
-                return create_api_error_response(
-                    error_message=ClientStrings.ISSUE_NOT_FOUND,
-                    status_code=HTTPStatus.OK,
+                return missing_resource(
+                    _request,
+                    {"error": ClientStrings.ISSUE_NOT_FOUND},
+                    resource="issue",
                 )
             query_params.version = version_row["version"]
 
@@ -57,8 +64,12 @@ class IssueDetails(APIView):
         )
 
         if not issue_data:
-            return create_api_error_response(
-                error_message=ClientStrings.ISSUE_NOT_FOUND, status_code=HTTPStatus.OK
+            return missing_resource(
+                _request,
+                {"error": ClientStrings.ISSUE_NOT_FOUND},
+                resource=lambda: (
+                    issue_absence(path_params.issue_id, query_params.version) or "issue"
+                ),
             )
 
         process_issues_extra_details(
