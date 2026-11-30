@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: KernelCI Dashboard API
-  version: 0.9.0
+  version: 0.9.0 (v1)
   description: API for the KernelCI dashboard
 paths:
   /api/analytics/visible/:
@@ -28,6 +28,7 @@ paths:
           description: No response body
         '400':
           description: No response body
+      deprecated: true
   /api/build/{build_id}:
     get:
       operationId: build_retrieve
@@ -51,6 +52,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/BuildDetailsResponse'
           description: ''
+      deprecated: true
   /api/build/{build_id}/issues:
     get:
       operationId: build_issues_retrieve
@@ -74,6 +76,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/DetailsIssuesResponse'
           description: ''
+      deprecated: true
   /api/build/{build_id}/tests:
     get:
       operationId: build_tests_retrieve
@@ -97,6 +100,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/BuildTestsResponse'
           description: ''
+      deprecated: true
   /api/hardware/:
     get:
       operationId: hardware_retrieve
@@ -286,6 +290,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/HardwareListingResponse'
           description: ''
+      deprecated: true
   /api/hardware-by-revision/:
     get:
       operationId: hardware_by_revision_retrieve
@@ -477,6 +482,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/HardwareListingResponse'
           description: ''
+      deprecated: true
   /api/hardware/{hardware_id}:
     post:
       operationId: hardware_create
@@ -512,6 +518,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/HardwareDetailsFullResponse'
           description: ''
+      deprecated: true
   /api/hardware/{hardware_id}/boots:
     post:
       operationId: hardware_boots_create
@@ -555,6 +562,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/HardwareDetailsBootsResponse'
           description: ''
+      deprecated: true
   /api/hardware/{hardware_id}/builds:
     post:
       operationId: hardware_builds_create
@@ -590,6 +598,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/HardwareDetailsBuildsResponse'
           description: ''
+      deprecated: true
   /api/hardware/{hardware_id}/commit-history:
     post:
       operationId: hardware_commit_history_create
@@ -625,6 +634,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/HardwareCommitHistoryResponse'
           description: ''
+      deprecated: true
   /api/hardware/{hardware_id}/summary:
     post:
       operationId: hardware_summary_create
@@ -660,6 +670,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/HardwareDetailsSummaryResponse'
           description: ''
+      deprecated: true
   /api/hardware/{hardware_id}/tests:
     post:
       operationId: hardware_tests_create
@@ -703,6 +714,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/HardwareDetailsTestsResponse'
           description: ''
+      deprecated: true
   /api/hardware/filters/:
     get:
       operationId: hardware_filters_retrieve
@@ -734,6 +746,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/HardwareFiltersResponse'
           description: ''
+      deprecated: true
   /api/hardware/registry-filters/:
     get:
       operationId: hardware_registry_filters_retrieve
@@ -869,6 +882,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/HardwareRegistryFilterOptions'
           description: ''
+      deprecated: true
   /api/hardware/registry-sync/:
     get:
       operationId: hardware_registry_sync_retrieve
@@ -885,6 +899,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/HardwareRegistrySyncResponse'
           description: ''
+      deprecated: true
   /api/hardware/selectors/:
     get:
       operationId: hardware_selectors_retrieve
@@ -921,6 +936,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/HardwareSelectorsResponse'
           description: ''
+      deprecated: true
   /api/issue/:
     get:
       operationId: issue_retrieve
@@ -975,6 +991,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/IssueListingResponse'
           description: ''
+      deprecated: true
   /api/issue/{issue_id}:
     get:
       operationId: issue_retrieve_2
@@ -1007,6 +1024,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/IssueDetailsResponse'
           description: ''
+      deprecated: true
   /api/issue/{issue_id}/builds:
     get:
       operationId: issue_builds_retrieve
@@ -1039,6 +1057,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/IssueBuildsResponse'
           description: ''
+      deprecated: true
   /api/issue/{issue_id}/tests:
     get:
       operationId: issue_tests_retrieve
@@ -1071,6 +1090,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/IssueTestsResponse'
           description: ''
+      deprecated: true
   /api/issue/extras/:
     post:
       operationId: issue_extras_create
@@ -1111,6 +1131,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/IssueExtraDetailsResponse'
           description: ''
+      deprecated: true
   /api/labs/:
     get:
       operationId: labs_retrieve
@@ -1136,6 +1157,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/LabListingResponse'
           description: ''
+      deprecated: true
   /api/labs/{lab_name}/:
     get:
       operationId: labs_retrieve_2
@@ -1173,6 +1195,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/LabDetailsResponse'
           description: ''
+      deprecated: true
   /api/labs/{lab_name}/boots/:
     get:
       operationId: labs_boots_retrieve
@@ -1210,6 +1233,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/LabBootRowsResponse'
           description: ''
+      deprecated: true
   /api/labs/{lab_name}/builds/:
     get:
       operationId: labs_builds_retrieve
@@ -1247,6 +1271,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/LabBuildRowsResponse'
           description: ''
+      deprecated: true
   /api/labs/{lab_name}/lab-attention/:
     get:
       operationId: labs_lab_attention_retrieve
@@ -1284,6 +1309,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/LabAttentionResponse'
           description: ''
+      deprecated: true
   /api/labs/{lab_name}/tests/:
     get:
       operationId: labs_tests_retrieve
@@ -1321,6 +1347,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/LabTestRowsResponse'
           description: ''
+      deprecated: true
   /api/log-downloader/:
     get:
       operationId: log_downloader_retrieve
@@ -1345,6 +1372,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/LogDownloaderResponse'
           description: ''
+      deprecated: true
   /api/metrics/:
     get:
       operationId: metrics_retrieve
@@ -1388,6 +1416,7 @@ paths:
                 additionalProperties:
                   type: string
           description: ''
+      deprecated: true
   /api/origins/:
     get:
       operationId: origins_retrieve
@@ -1421,6 +1450,7 @@ paths:
                 additionalProperties:
                   type: string
           description: ''
+      deprecated: true
   /api/proxy/:
     get:
       operationId: proxy_retrieve
@@ -1446,6 +1476,7 @@ paths:
                 type: string
                 format: binary
           description: ''
+      deprecated: true
   /api/schema/:
     get:
       operationId: schema_retrieve
@@ -1592,6 +1623,7 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+      deprecated: true
   /api/test/{test_id}:
     get:
       operationId: test_retrieve
@@ -1615,6 +1647,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TestDetailsResponse'
           description: ''
+      deprecated: true
   /api/test/{test_id}/issues:
     get:
       operationId: test_issues_retrieve
@@ -1638,6 +1671,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/DetailsIssuesResponse'
           description: ''
+      deprecated: true
   /api/test/status-history:
     get:
       operationId: test_status_history_retrieve
@@ -1721,6 +1755,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TestStatusHistoryResponse'
           description: ''
+      deprecated: true
   /api/tree/:
     get:
       operationId: tree_retrieve
@@ -1753,6 +1788,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TreeListingResponse'
           description: ''
+      deprecated: true
   /api/tree-report/:
     get:
       operationId: tree_report_retrieve
@@ -1836,6 +1872,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TreeReportResponse'
           description: ''
+      deprecated: true
   /api/tree/{commit_hash}/boots:
     get:
       operationId: tree_boots_retrieve
@@ -1888,6 +1925,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CommonDetailsBootsResponse'
           description: ''
+      deprecated: true
   /api/tree/{commit_hash}/builds:
     get:
       operationId: tree_builds_retrieve
@@ -1932,6 +1970,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TreeDetailsBuildsResponse'
           description: ''
+      deprecated: true
   /api/tree/{commit_hash}/commits:
     get:
       operationId: tree_commits_retrieve
@@ -2017,6 +2056,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TreeCommitsResponse'
           description: ''
+      deprecated: true
   /api/tree/{commit_hash}/full:
     get:
       operationId: tree_full_retrieve
@@ -2061,6 +2101,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TreeDetailsFullResponseOrError'
           description: ''
+      deprecated: true
   /api/tree/{commit_hash}/summary:
     get:
       operationId: tree_summary_retrieve
@@ -2105,6 +2146,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/SummaryResponseOrError'
           description: ''
+      deprecated: true
   /api/tree/{commit_hash}/tests:
     get:
       operationId: tree_tests_retrieve
@@ -2157,6 +2199,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CommonDetailsTestsResponse'
           description: ''
+      deprecated: true
   /api/tree/{tree_name}/{git_branch}:
     get:
       operationId: tree_retrieve_2
@@ -2202,6 +2245,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TreeLatestResponseOrError'
           description: ''
+      deprecated: true
   /api/tree/{tree_name}/{git_branch}/{commit_hash}/boots:
     get:
       operationId: tree_boots_retrieve_2
@@ -2252,6 +2296,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CommonDetailsBootsResponse'
           description: ''
+      deprecated: true
   /api/tree/{tree_name}/{git_branch}/{commit_hash}/builds:
     get:
       operationId: tree_builds_retrieve_2
@@ -2294,6 +2339,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TreeDetailsBuildsResponse'
           description: ''
+      deprecated: true
   /api/tree/{tree_name}/{git_branch}/{commit_hash}/commits:
     get:
       operationId: tree_commits_retrieve_3
@@ -2373,6 +2419,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TreeCommitsResponse'
           description: ''
+      deprecated: true
   /api/tree/{tree_name}/{git_branch}/{commit_hash}/full:
     get:
       operationId: tree_full_retrieve_2
@@ -2415,6 +2462,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TreeDetailsFullResponseOrError'
           description: ''
+      deprecated: true
   /api/tree/{tree_name}/{git_branch}/{commit_hash}/summary:
     get:
       operationId: tree_summary_retrieve_2
@@ -2457,6 +2505,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/SummaryResponseOrError'
           description: ''
+      deprecated: true
   /api/tree/{tree_name}/{git_branch}/{commit_hash}/tests:
     get:
       operationId: tree_tests_retrieve_2
@@ -2507,6 +2556,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CommonDetailsTestsResponse'
           description: ''
+      deprecated: true
   /api/tree/{tree_name}/{git_branch}/commits:
     get:
       operationId: tree_commits_retrieve_2
@@ -2552,6 +2602,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TreeCommitsListResponse'
           description: ''
+      deprecated: true
   /api/tree/{tree_name}/{git_branch}/compare:
     get:
       operationId: tree_compare_retrieve
@@ -2602,6 +2653,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TreeCompareResponse'
           description: ''
+      deprecated: true
   /api/tree/{tree_name}/{git_branch}/compare/boots:
     get:
       operationId: tree_compare_boots_retrieve
@@ -2652,6 +2704,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TreeCompareBootsTestsResponse'
           description: ''
+      deprecated: true
   /api/tree/{tree_name}/{git_branch}/compare/builds:
     get:
       operationId: tree_compare_builds_retrieve
@@ -2702,6 +2755,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TreeCompareBuildsResponse'
           description: ''
+      deprecated: true
   /api/tree/{tree_name}/{git_branch}/compare/tests:
     get:
       operationId: tree_compare_tests_retrieve
@@ -2752,6 +2806,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TreeCompareBootsTestsResponse'
           description: ''
+      deprecated: true
   /api/tree/commits-history:
     get:
       operationId: tree_commits_history_retrieve
@@ -2849,6 +2904,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TreeCommitsResponse'
           description: ''
+      deprecated: true
 components:
   schemas:
     BuildArchitectures:

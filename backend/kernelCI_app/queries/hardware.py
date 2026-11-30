@@ -25,6 +25,29 @@ from kernelCI_app.queries.hardwareRegistryFilters import (
 from kernelCI_app.typeModels.hardwareDetails import CommitHead, Tree
 
 
+def hardware_retained(hardware_id: str) -> bool:
+    """True when retained daily rows mention this platform or compatible.
+
+    Called only after a hardware query came back empty. hardware_status is the
+    shorter retention window, so it is not the source.
+    """
+    query = """
+        SELECT EXISTS (
+            SELECT 1 FROM hardware_daily_builds
+            WHERE platform = %(hardware)s
+               OR compatibles @> ARRAY[%(hardware)s]::text[]
+        )
+        OR EXISTS (
+            SELECT 1 FROM hardware_daily_tests
+            WHERE platform = %(hardware)s
+               OR compatibles @> ARRAY[%(hardware)s]::text[]
+        )
+    """
+    with connection.cursor() as cursor:
+        cursor.execute(query, {"hardware": hardware_id})
+        return bool(cursor.fetchone()[0])
+
+
 def _origin_clause(column: str, origins: list[str], param: str) -> tuple[str, dict]:
     """One origin stays an equality so the origin index can be used."""
     if len(origins) == 1:

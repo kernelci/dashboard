@@ -7,7 +7,12 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from kernelCI_app.helpers.errorHandling import create_api_error_response
+from kernelCI_app.constants.localization import ClientStrings
+from kernelCI_app.helpers.errorHandling import (
+    create_api_error_response,
+    missing_resource,
+    version_at_least,
+)
 from kernelCI_app.helpers.lab_details import (
     build_lab_attention_response,
     build_lab_boot_rows,
@@ -16,6 +21,7 @@ from kernelCI_app.helpers.lab_details import (
     build_lab_test_rows,
     parse_tree_filters,
 )
+from kernelCI_app.models import Labs
 from kernelCI_app.queries.lab_details import (
     get_lab_attention_items,
     get_lab_build_rows,
@@ -32,6 +38,16 @@ from kernelCI_app.typeModels.labDetails import (
 )
 
 
+def _finish_lab(request, lab_name: str, result, *, empty: bool) -> Response:
+    if empty and version_at_least(request) and not Labs.objects.filter(name=lab_name).exists():
+        return missing_resource(
+            request,
+            {"error": ClientStrings.LAB_NOT_FOUND},
+            resource="lab",
+        )
+    return Response(data=result.model_dump(), status=HTTPStatus.OK)
+
+
 def _parse_listing_params(
     request: Request,
 ) -> tuple[Optional[ListingQueryParameters], Optional[Response]]:
@@ -46,6 +62,8 @@ def _parse_listing_params(
 
 
 class LabDetailsView(APIView):
+    has_missing_resource = True
+
     @extend_schema(
         parameters=[ListingQueryParameters],
         responses=LabDetailsResponse,
@@ -77,10 +95,19 @@ class LabDetailsView(APIView):
                 error_message=e.json(),
                 status_code=HTTPStatus.INTERNAL_SERVER_ERROR,
             )
-        return Response(data=result.model_dump(), status=HTTPStatus.OK)
+        return _finish_lab(
+            request,
+            lab_name,
+            result,
+            empty=not build_rows
+            and not test_summary.get("statuses")
+            and not test_summary.get("commits"),
+        )
 
 
 class LabDetailsBuildsView(APIView):
+    has_missing_resource = True
+
     @extend_schema(
         parameters=[ListingQueryParameters],
         responses=LabBuildRowsResponse,
@@ -97,10 +124,12 @@ class LabDetailsBuildsView(APIView):
             tree_filters=tree_filters,
         )
         result = build_lab_build_rows(build_rows)
-        return Response(data=result.model_dump(), status=HTTPStatus.OK)
+        return _finish_lab(request, lab_name, result, empty=not build_rows)
 
 
 class LabDetailsBootsView(APIView):
+    has_missing_resource = True
+
     @extend_schema(
         parameters=[ListingQueryParameters],
         responses=LabBootRowsResponse,
@@ -118,10 +147,12 @@ class LabDetailsBootsView(APIView):
             only_boots=True,
         )
         result = build_lab_boot_rows(test_rows)
-        return Response(data=result.model_dump(), status=HTTPStatus.OK)
+        return _finish_lab(request, lab_name, result, empty=not test_rows)
 
 
 class LabDetailsTestsView(APIView):
+    has_missing_resource = True
+
     @extend_schema(
         parameters=[ListingQueryParameters],
         responses=LabTestRowsResponse,
@@ -138,10 +169,12 @@ class LabDetailsTestsView(APIView):
             tree_filters=tree_filters,
         )
         result = build_lab_test_rows(test_rows, lab_name=lab_name)
-        return Response(data=result.model_dump(), status=HTTPStatus.OK)
+        return _finish_lab(request, lab_name, result, empty=not test_rows)
 
 
 class LabDetailsAttentionView(APIView):
+    has_missing_resource = True
+
     @extend_schema(
         parameters=[ListingQueryParameters],
         responses=LabAttentionResponse,
@@ -156,4 +189,4 @@ class LabDetailsAttentionView(APIView):
             interval_in_days=params.interval_in_days,
         )
         result = build_lab_attention_response(rows)
-        return Response(data=result.model_dump(), status=HTTPStatus.OK)
+        return _finish_lab(request, lab_name, result, empty=not rows)

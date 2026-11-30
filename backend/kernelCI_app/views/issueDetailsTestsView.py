@@ -8,9 +8,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from kernelCI_app.constants.localization import ClientStrings
-from kernelCI_app.helpers.errorHandling import create_api_error_response
+from kernelCI_app.helpers.errorHandling import empty_or_missing
 from kernelCI_app.helpers.filters import FilterParams
-from kernelCI_app.queries.issues import get_issue_tests
+from kernelCI_app.queries.issues import get_issue_tests, issue_absence
 from kernelCI_app.typeModels.commonOpenApiParameters import ISSUE_ID_PATH_PARAM
 from kernelCI_app.typeModels.issueDetails import (
     IssueDetailsPathParameters,
@@ -20,6 +20,8 @@ from kernelCI_app.typeModels.issueDetails import (
 
 
 class IssueDetailsTests(APIView):
+    has_missing_resource = True
+
     @extend_schema(
         parameters=[
             ISSUE_ID_PATH_PARAM,
@@ -45,9 +47,14 @@ class IssueDetailsTests(APIView):
         )
 
         if not tests_data or len(tests_data) == 1 and tests_data[0].get("id") is None:
-            return create_api_error_response(
-                error_message=ClientStrings.ISSUE_TESTS_NOT_FOUND,
-                status_code=HTTPStatus.OK,
+            return empty_or_missing(
+                _request,
+                missing=lambda: issue_absence(
+                    path_params.issue_id, query_params.version
+                ),
+                missing_message=ClientStrings.ISSUE_NOT_FOUND,
+                empty_message=ClientStrings.ISSUE_TESTS_NOT_FOUND,
+                empty=[],
             )
 
         try:

@@ -12,7 +12,11 @@ from kernelCI_app.constants.general import DEFAULT_ORIGIN, MAESTRO_DUMMY_BUILD_P
 from kernelCI_app.constants.localization import ClientStrings
 from kernelCI_app.helpers.commonDetails import PossibleTabs
 from kernelCI_app.helpers.discordWebhook import send_discord_notification
-from kernelCI_app.helpers.errorHandling import create_api_error_response
+from kernelCI_app.helpers.errorHandling import (
+    create_api_error_response,
+    missing_tree,
+    version_at_least,
+)
 from kernelCI_app.helpers.filters import FilterParams
 from kernelCI_app.helpers.hardwareDetails import generate_test_summary_typed
 from kernelCI_app.helpers.logger import create_endpoint_notification
@@ -31,7 +35,7 @@ from kernelCI_app.helpers.treeDetails import (
     process_tests_issue,
     process_tree_url,
 )
-from kernelCI_app.queries.tree import get_tree_details_data, get_tree_not_found
+from kernelCI_app.queries.tree import get_tree_details_data
 from kernelCI_app.typeModels.commonDetails import (
     BaseBuildSummary,
     BuildSummary,
@@ -59,6 +63,8 @@ from kernelCI_app.viewCommon import create_details_build_summary
 
 
 class BaseTreeDetails(APIView):
+    has_missing_resource = True
+
     def __init__(self):
         self.processedTests = set()
         self.filters = None
@@ -246,19 +252,21 @@ class BaseTreeDetails(APIView):
         )
 
         if len(rows) == 0:
-            not_found = get_tree_not_found(
+            missing = missing_tree(
+                request,
                 origin=origin_param,
                 tree_name=tree_name,
                 git_branch=git_branch_param,
                 commit_hash=commit_hash,
                 git_url=git_url_param,
             )
-            if not_found is not None:
-                return Response(not_found.model_dump(), status=HTTPStatus.OK)
-            return create_api_error_response(
-                error_message=ClientStrings.TREE_NO_RESULTS,
-                status_code=HTTPStatus.OK,
-            )
+            if missing is not None:
+                return missing
+            if not version_at_least(request):
+                return create_api_error_response(
+                    error_message=ClientStrings.TREE_NO_RESULTS,
+                    status_code=HTTPStatus.OK,
+                )
 
         if len(rows) == 1:
             row_data = get_current_row_data(current_row=rows[0])
@@ -268,10 +276,11 @@ class BaseTreeDetails(APIView):
                     request=request,
                 )
                 send_discord_notification(content=notification)
-                return create_api_error_response(
-                    error_message=ClientStrings.TREE_BUILDS_NO_RESULTS,
-                    status_code=HTTPStatus.OK,
-                )
+                if not version_at_least(request):
+                    return create_api_error_response(
+                        error_message=ClientStrings.TREE_BUILDS_NO_RESULTS,
+                        status_code=HTTPStatus.OK,
+                    )
 
         self._sanitize_rows(rows)
 

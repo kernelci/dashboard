@@ -7,7 +7,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from kernelCI_app.constants.localization import ClientStrings
-from kernelCI_app.helpers.errorHandling import create_api_error_response
+from kernelCI_app.helpers.errorHandling import (
+    empty_instead_of_error,
+)
 from kernelCI_app.helpers.hardwareRegistry import get_hardware_registry_by_ids
 from kernelCI_app.queries.hardware import get_hardware_listing_data
 from kernelCI_app.queries.hardwareRegistryFilters import (
@@ -61,9 +63,10 @@ class HardwareView(APIView):
             )
 
             if len(result.hardware) < 1:
-                return create_api_error_response(
+                return empty_instead_of_error(
+                    request,
                     error_message=ClientStrings.NO_HARDWARE_FOUND,
-                    status_code=HTTPStatus.OK,
+                    empty={"hardware": []},
                 )
         except ValidationError as e:
             return Response(data=e.json(), status=HTTPStatus.INTERNAL_SERVER_ERROR)

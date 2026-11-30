@@ -7,7 +7,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from kernelCI_app.constants.general import DEFAULT_ORIGIN
-from kernelCI_app.helpers.errorHandling import create_api_error_response
+from kernelCI_app.helpers.errorHandling import (
+    create_api_error_response,
+    missing_tree_current,
+)
 from kernelCI_app.helpers.treeCompare import (
     _HashAccumulator,
     build_compare_response,
@@ -32,7 +35,26 @@ from kernelCI_app.typeModels.treeCompare import (
 )
 
 
+def _missing_compare(request, *, origin, tree_name, git_branch, hash_a, hash_b):
+    for commit_hash, which in ((hash_a, "hash_a"), (hash_b, "hash_b")):
+        missing = missing_tree_current(
+            request,
+            origin=origin,
+            tree_name=tree_name,
+            git_branch=git_branch,
+            commit_hash=commit_hash,
+        )
+        if missing is None:
+            continue
+        if missing.data.get("resource") == "commit":
+            missing.data["hash"] = which
+        return missing
+    return None
+
+
 class TreeCompareView(APIView):
+    has_missing_resource = True
+
     def _merge_accumulators(
         self,
         *,
@@ -98,10 +120,22 @@ class TreeCompareView(APIView):
             rows=build_rows,
             commit_hashes=commit_hashes,
         )
+        rollup_rows = get_tree_compare_rollup(**query_kwargs)
         boots_tests_data = process_rollup_rows(
-            rows=get_tree_compare_rollup(**query_kwargs),
+            rows=rollup_rows,
             commit_hashes=commit_hashes,
         )
+        if not build_rows and not rollup_rows:
+            missing = _missing_compare(
+                request,
+                origin=query_params.origin,
+                tree_name=tree_name,
+                git_branch=git_branch,
+                hash_a=query_params.hash_a,
+                hash_b=query_params.hash_b,
+            )
+            if missing is not None:
+                return missing
 
         accumulators = {
             commit_hash: _HashAccumulator() for commit_hash in commit_hashes

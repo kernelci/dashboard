@@ -53,6 +53,7 @@ def _fake_metrics(monkeypatch) -> tuple[MagicMock, MagicMock]:
             visitors_by_request_count=MagicMock(),
             request_latency=histogram,
             route_visible_seconds=MagicMock(),
+            api_contract=MagicMock(),
         ),
     )
     monkeypatch.setattr(f"{MIDDLEWARE_MODULE}.cache.add", lambda *args, **kwargs: False)
@@ -96,7 +97,19 @@ class TestMiddlewareCall:
             "dashboard_visitors_by_request_count_total",
             "dashboard_backend_request_latency_seconds",
             "dashboard_route_visible_seconds",
+            "dashboard_api_contract_total",
         ]
+
+
+def test_later_contract_keeps_its_version_label(monkeypatch):
+    _fake_metrics(monkeypatch)
+    request = _api_request("Mozilla/5.0")
+    request.resolver_match.namespace = "v3"
+    _middleware()(request)
+
+    from kernelCI_app.middleware.backendRequestMetricsMiddleware import _metrics
+
+    _metrics.api_contract.labels.assert_called_with(endpoint="schema", contract="v3")
 
 
 def test_api_request_records_client_on_counter_and_histogram(monkeypatch):
@@ -341,6 +354,7 @@ def _visitor_metrics(monkeypatch):
         visitors_by_request_count=bands,
         request_latency=MagicMock(),
         route_visible_seconds=MagicMock(),
+        api_contract=MagicMock(),
     )
     monkeypatch.setattr(f"{MIDDLEWARE_MODULE}.get_metrics", lambda: metrics)
     monkeypatch.setattr(f"{MIDDLEWARE_MODULE}.get_analytics_date", lambda: "2026-09-30")

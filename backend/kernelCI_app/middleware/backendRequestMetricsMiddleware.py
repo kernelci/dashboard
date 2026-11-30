@@ -46,6 +46,7 @@ from django.core.exceptions import DisallowedHost
 from django_prometheus.conf import PROMETHEUS_LATENCY_BUCKETS
 from prometheus_client import Counter, Histogram
 
+from kernelCI_app.helpers.errorHandling import NOT_FOUND_SINCE, version_number
 from kernelCI_app.middleware.prometheusMiddleware import (
     PrometheusAfterMiddleware as HealthAwarePrometheusAfterMiddleware,
 )
@@ -102,6 +103,7 @@ class Metrics:
     visitors_by_request_count: Counter
     request_latency: Histogram
     route_visible_seconds: Histogram
+    api_contract: Counter
 
 
 _metrics: Metrics | None = None
@@ -162,6 +164,11 @@ def get_metrics() -> Metrics:
                         ["route"],
                         buckets=(1, 5, 15, 30, 60, 120, 300, 600, 1800),
                     ),
+                    api_contract=Counter(
+                        "dashboard_api_contract_total",
+                        "API requests by URL name and contract version",
+                        ["endpoint", "contract"],
+                    ),
                 )
     return _metrics
 
@@ -213,6 +220,18 @@ class BackendRequestMetricsMiddleware:
                 endpoint=labels["endpoint"],
                 client=labels["client"],
             )
+            namespace = getattr(
+                getattr(request, "resolver_match", None), "namespace", None
+            )
+            number = version_number(namespace)
+            get_metrics().api_contract.labels(
+                endpoint=labels["endpoint"],
+                contract=(
+                    namespace
+                    if number is not None and number >= NOT_FOUND_SINCE
+                    else "legacy"
+                ),
+            ).inc()
         return response
 
 

@@ -11,7 +11,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from kernelCI_app.constants.localization import ClientStrings
-from kernelCI_app.helpers.errorHandling import create_api_error_response
+from kernelCI_app.helpers.errorHandling import (
+    create_api_error_response,
+    hardware_absence_response,
+)
 from kernelCI_app.helpers.logger import log_message
 from kernelCI_app.helpers.trees import make_tree_identifier_key
 from kernelCI_app.queries.hardware import get_hardware_commit_history
@@ -32,6 +35,8 @@ from kernelCI_app.typeModels.hardwareDetails import (
 # supported in this project
 @method_decorator(csrf_exempt, name="dispatch")
 class HardwareDetailsCommitHistoryView(APIView):
+    has_missing_resource = True
+
     def _sanitize_checkouts(self, rows):
         formatted_checkouts = defaultdict(list)
 
@@ -104,10 +109,14 @@ class HardwareDetailsCommitHistoryView(APIView):
         )
 
         if not commit_history_data:
-            return create_api_error_response(
-                error_message=ClientStrings.HARDWARE_COMMIT_HISTORY_NOT_FOUND,
-                status_code=HTTPStatus.OK,
+            absence = hardware_absence_response(
+                request,
+                hardware_id,
+                ClientStrings.HARDWARE_COMMIT_HISTORY_NOT_FOUND,
             )
+            if absence is not None:
+                return absence
+            return Response({"commit_history_table": {}})
 
         commit_history = self._sanitize_checkouts(commit_history_data)
 
