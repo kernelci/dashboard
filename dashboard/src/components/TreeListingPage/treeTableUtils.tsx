@@ -2,9 +2,9 @@ import type { ColumnDef } from '@tanstack/react-table';
 import type { JSX } from 'react';
 
 import { TooltipDateTime } from '@/components/TooltipDateTime';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/Tooltip';
 import { TableHeader } from '@/components/Table/TableHeader';
 import { CommitTagTooltip } from '@/components/Tooltip/CommitTagTooltip';
+import { RepositoryDetails } from '@/components/Tooltip/TouchDetails';
 import { sanitizeTableValue } from '@/components/Table/tableUtils';
 import type { TreeListingItem } from '@/types/tree/Tree';
 import { shouldShowRelativeDate } from '@/lib/date';
@@ -18,24 +18,12 @@ export const commonTreeTableColumns: ColumnDef<TreeListingItem>[] = [
     header: ({ column }): JSX.Element => (
       <TableHeader column={column} intlKey="globalTable.tree" />
     ),
-    cell: ({ row }): JSX.Element => {
-      return (
-        <Tooltip>
-          <TooltipTrigger>
-            {sanitizeTableValue(row.getValue('tree_name') ?? '', false)}
-          </TooltipTrigger>
-          <TooltipContent>
-            <a
-              href={row.original.git_repository_url}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {sanitizeTableValue(row.original.git_repository_url, false)}
-            </a>
-          </TooltipContent>
-        </Tooltip>
-      );
-    },
+    cell: ({ row }): JSX.Element => (
+      <RepositoryDetails
+        name={sanitizeTableValue(row.getValue('tree_name') ?? '', false)}
+        url={row.original.git_repository_url}
+      />
+    ),
     meta: {
       tabTarget: 'global.builds',
     },

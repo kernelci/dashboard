@@ -6,8 +6,10 @@ import type {
   SortingFn,
 } from '@tanstack/react-table';
 import type { JSX, ReactNode } from 'react';
+import { useIntl } from 'react-intl';
 
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/Tooltip';
+import { TouchDetails } from '@/components/Tooltip/TouchDetails';
 
 import type { TIndividualTest } from '@/types/general';
 
@@ -50,16 +52,27 @@ export const PathWithPrefixEllipsis = ({
   </div>
 );
 
-export const PathWithTooltip = ({ value }: { value: string }): JSX.Element => (
-  <Tooltip>
-    <TooltipTrigger asChild>
-      <button type="button" className="min-w-0 overflow-hidden text-left">
-        <PathWithPrefixEllipsis value={value} />
-      </button>
-    </TooltipTrigger>
-    <TooltipContent>{value}</TooltipContent>
-  </Tooltip>
-);
+export const PathWithTooltip = ({ value }: { value: string }): JSX.Element => {
+  const { formatMessage } = useIntl();
+  const visible = <PathWithPrefixEllipsis value={value} />;
+
+  return (
+    <TouchDetails
+      label={<span className="min-w-0 overflow-hidden">{visible}</span>}
+      details={value}
+      buttonLabel={formatMessage({ id: 'global.showMoreDetails' })}
+    >
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button type="button" className="min-w-0 overflow-hidden text-left">
+            {visible}
+          </button>
+        </TooltipTrigger>
+        <TooltipContent>{value}</TooltipContent>
+      </Tooltip>
+    </TouchDetails>
+  );
+};
 
 export type SortDirectionGetter = (columnId: string) => false | 'asc' | 'desc';
 
@@ -71,6 +84,15 @@ const PathCell = ({
   const indent = row.depth * INDENT_WIDTH;
   const isExpandable = row.getCanExpand();
   const isLeaf = row.original.kind === 'leaf';
+
+  const { formatMessage } = useIntl();
+  const visible = isLeaf ? (
+    <PathWithPrefixEllipsis value={value} />
+  ) : (
+    <div className="overflow-hidden text-ellipsis whitespace-nowrap">
+      {value}
+    </div>
+  );
 
   return (
     <div
@@ -86,23 +108,26 @@ const PathCell = ({
         </span>
       )}
       {!isExpandable && row.depth > 0 && <span className="mr-2 w-4 shrink-0" />}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            className="min-w-0 flex-1 overflow-hidden text-left"
-          >
-            {isLeaf ? (
-              <PathWithPrefixEllipsis value={value} />
-            ) : (
-              <div className="overflow-hidden text-ellipsis whitespace-nowrap">
-                {value}
-              </div>
-            )}
-          </button>
-        </TooltipTrigger>
-        <TooltipContent>{value}</TooltipContent>
-      </Tooltip>
+      <TouchDetails
+        className="flex-1"
+        label={
+          <span className="min-w-0 flex-1 overflow-hidden">{visible}</span>
+        }
+        details={value}
+        buttonLabel={formatMessage({ id: 'global.showMoreDetails' })}
+      >
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              className="min-w-0 flex-1 overflow-hidden text-left"
+            >
+              {visible}
+            </button>
+          </TooltipTrigger>
+          <TooltipContent>{value}</TooltipContent>
+        </Tooltip>
+      </TouchDetails>
     </div>
   );
 };

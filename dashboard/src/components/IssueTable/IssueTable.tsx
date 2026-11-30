@@ -22,7 +22,7 @@ import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useCallback, useMemo, useState } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
 
-import { FormattedMessage } from 'react-intl';
+import { FormattedMessage, useIntl } from 'react-intl';
 
 import type {
   IssueListingResponse,
@@ -42,6 +42,7 @@ import BaseTable, { TableHead } from '@/components/Table/BaseTable';
 
 import { IssueCulprit } from '@/components/Issue/IssueCulprit';
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/Tooltip';
+import { TouchDetails } from '@/components/Tooltip/TouchDetails';
 import { valueOrEmpty } from '@/lib/string';
 
 import { TooltipDateTime } from '@/components/TooltipDateTime';
@@ -94,6 +95,35 @@ const getLinkProps = (
   };
 };
 
+const IssueCommentCell = ({
+  comment,
+  issueId,
+}: {
+  comment?: string;
+  issueId: string;
+}): JSX.Element | string => {
+  const { formatMessage } = useIntl();
+  const commentClassName =
+    'max-w-[200px] truncate md:max-w-[225px] xl:max-w-[315px] 2xl:max-w-[570px]';
+
+  if (!comment) {
+    return issueId;
+  }
+
+  return (
+    <TouchDetails
+      label={<span className={commentClassName}>{comment}</span>}
+      details={issueId}
+      buttonLabel={formatMessage({ id: 'global.showMoreDetails' })}
+    >
+      <Tooltip>
+        <TooltipTrigger className={commentClassName}>{comment}</TooltipTrigger>
+        <TooltipContent>{issueId}</TooltipContent>
+      </Tooltip>
+    </TouchDetails>
+  );
+};
+
 const columns: ColumnDef<IssueListingTableItem>[] = [
   {
     id: 'comment',
@@ -105,17 +135,12 @@ const columns: ColumnDef<IssueListingTableItem>[] = [
         tooltipId="issueDetails.issueListingInfo"
       />
     ),
-    cell: ({ row }): JSX.Element | string =>
-      row.getValue('comment') ? (
-        <Tooltip>
-          <TooltipTrigger className="max-w-[200px] truncate md:max-w-[225px] xl:max-w-[315px] 2xl:max-w-[570px]">
-            {row.getValue('comment')}
-          </TooltipTrigger>
-          <TooltipContent>{row.original.id}</TooltipContent>
-        </Tooltip>
-      ) : (
-        row.original.id
-      ),
+    cell: ({ row }): JSX.Element | string => (
+      <IssueCommentCell
+        comment={row.original.comment}
+        issueId={row.original.id}
+      />
+    ),
   },
   {
     accessorKey: 'origin',

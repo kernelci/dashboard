@@ -1,8 +1,10 @@
 import type { JSX } from 'react';
+import { useIntl } from 'react-intl';
 
 import CopyButton from '@/components/Button/CopyButton';
 
 import { Tooltip, TooltipTrigger, TooltipContent } from './Tooltip';
+import { TouchDetails } from './TouchDetails';
 
 export interface gitValues {
   commitTags?: string[];
@@ -45,15 +47,25 @@ export const CommitTagTooltip = ({
     commitHash: commitHash,
     commitName: commitName,
   });
+  const { formatMessage } = useIntl();
+  const tooltip = (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span>{content}</span>
+      </TooltipTrigger>
+      <TooltipContent>{hover}</TooltipContent>
+    </Tooltip>
+  );
 
   return (
-    <div>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span>{content}</span>
-        </TooltipTrigger>
-        <TooltipContent>{hover}</TooltipContent>
-      </Tooltip>
+    <div className="inline-flex items-center">
+      <TouchDetails
+        label={<span>{content}</span>}
+        details={hover === content ? undefined : hover}
+        buttonLabel={formatMessage({ id: 'globalTable.showCommitHash' })}
+      >
+        {tooltip}
+      </TouchDetails>
       {copyButton && <CopyButton value={content} />}
     </div>
   );
