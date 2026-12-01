@@ -20,7 +20,7 @@ type TooltipDateTimeProps = {
   message?: string;
 };
 
-export const getTooltipDateTimeParts = ({
+const getTooltipDateTimeParts = ({
   dateTime,
   dateFormat,
   timeFormat,

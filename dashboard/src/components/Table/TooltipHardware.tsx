@@ -37,7 +37,7 @@ const TooltipHardware = ({
     <TouchDetails
       label={<span>{hardwareTrigger}</span>}
       details={hardwaresTooltip}
-      buttonLabel={formatMessage({ id: 'global.showMoreDetails' })}
+      buttonLabel={formatMessage({ id: 'globalTable.showHardwareNames' })}
     >
       <Tooltip>
         <TooltipTrigger>{hardwareTrigger}</TooltipTrigger>

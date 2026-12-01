@@ -114,7 +114,7 @@ const IssueCommentCell = ({
     <TouchDetails
       label={<span className={commentClassName}>{comment}</span>}
       details={issueId}
-      buttonLabel={formatMessage({ id: 'global.showMoreDetails' })}
+      buttonLabel={formatMessage({ id: 'globalTable.showIssueId' })}
     >
       <Tooltip>
         <TooltipTrigger className={commentClassName}>{comment}</TooltipTrigger>

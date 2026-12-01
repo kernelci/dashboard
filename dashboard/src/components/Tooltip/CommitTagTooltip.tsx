@@ -62,7 +62,12 @@ export const CommitTagTooltip = ({
       <TouchDetails
         label={<span>{content}</span>}
         details={hover === content ? undefined : hover}
-        buttonLabel={formatMessage({ id: 'globalTable.showCommitHash' })}
+        buttonLabel={formatMessage({
+          id:
+            hover === commitHash
+              ? 'globalTable.showCommitHash'
+              : 'globalTable.showCommitName',
+        })}
       >
         {tooltip}
       </TouchDetails>

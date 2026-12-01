@@ -95,9 +95,11 @@ const ConditionalTableCellComponent = <T = TreeListingItem | HardwareItem,>({
         // `cell.getValue()` would return an array instead of the expected function.
         return (
           <TableCell key={cell.id}>
-            <Link className="inline-block" {...linkProps}>
-              {cellContent}
-            </Link>
+            <span className="relative inline-flex min-w-0 items-center">
+              <Link className="inline-block" {...linkProps}>
+                {cellContent}
+              </Link>
+            </span>
             <CopyButton value={gitCommitValue} />
           </TableCell>
         );

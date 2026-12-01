@@ -60,7 +60,7 @@ export const PathWithTooltip = ({ value }: { value: string }): JSX.Element => {
     <TouchDetails
       label={<span className="min-w-0 overflow-hidden">{visible}</span>}
       details={value}
-      buttonLabel={formatMessage({ id: 'global.showMoreDetails' })}
+      buttonLabel={formatMessage({ id: 'globalTable.showPath' })}
     >
       <Tooltip>
         <TooltipTrigger asChild>
@@ -114,7 +114,7 @@ const PathCell = ({
           <span className="min-w-0 flex-1 overflow-hidden">{visible}</span>
         }
         details={value}
-        buttonLabel={formatMessage({ id: 'global.showMoreDetails' })}
+        buttonLabel={formatMessage({ id: 'globalTable.showPath' })}
       >
         <Tooltip>
           <TooltipTrigger asChild>
