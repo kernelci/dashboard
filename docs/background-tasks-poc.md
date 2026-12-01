@@ -1,6 +1,6 @@
 # Background tasks: POCs
 
-Celery and Procrastinate POCs below. Same job, same scenarios. The recommendation is at the end: [Recommendation](#recommendation).
+Celery and Procrastinate were both tested on the same job and the same scenarios. This branch keeps only the Procrastinate code. The Celery results stay below as the comparison. The recommendation is at the end: [Recommendation](#recommendation).
 
 Issue: [#2253](https://github.com/kernelci/dashboard/issues/2253). Status: POCs, nothing is wired into production. `CRONJOBS` is unchanged.
 
@@ -33,30 +33,11 @@ Cron behavior today:
 
 ## Celery POC
 
-### What the POC does
+The Celery app, the Redis lock task, the beat schedule and the compose profile were removed from this branch after the tests. What ran:
 
-- `backend/kernelCI/celery.py` is the Celery app. It reads `CELERY_*` Django settings.
-- `kernelCI_app.tasks.run_management_command(command, args)` runs any management command with `call_command`. It adds:
-  - a Redis lock per `command + args`, so two copies never run at once. The lock value is the task id, so a redelivered task takes its own lock back;
-  - `acks_late` + `reject_on_worker_lost`, so a task lost with its worker is delivered again;
-  - up to 3 retries with exponential backoff.
-- `CELERY_BEAT_SCHEDULE` has one entry: `delete_unused_hardware_status`, same schedule as in `CRONJOBS`.
-- Healthcheck.io pings keep working because they live inside the management command (`--monitoring-id`).
-- Broker uses the existing Redis, DB 1. Results use DB 2 (expire after 1 day). The Django cache stays on DB 0.
-
-### Run it
-
-```bash
-docker compose -f docker-compose.dev.yml --profile celery up -d --build backend celery_worker celery_beat
-# demo: fire the job every 30s instead of Monday 00:00 UTC
-CELERY_POC_INTERVAL_SECONDS=30 docker compose -f docker-compose.dev.yml --profile celery up -d celery_beat
-# run once by hand
-docker compose -f docker-compose.dev.yml --profile celery exec celery_worker poetry run celery -A kernelCI call \
-  kernelCI_app.tasks.run_management_command --args='["delete_unused_hardware_status", ["--dry-run"]]'
-docker compose -f docker-compose.dev.yml --profile celery logs -f celery_worker celery_beat
-```
-
-Tunables: `CELERY_POC_INTERVAL_SECONDS`, `CELERY_VISIBILITY_TIMEOUT` (seconds, default 7200).
+- A task called any management command through `call_command`, with a Redis lock per command and arguments, `acks_late`, and up to 3 retries with backoff.
+- Beat scheduled `delete_unused_hardware_status` at the same time as `CRONJOBS`.
+- The broker used the existing Redis on DB 1. Results used DB 2 and expired after one day. The Django cache stayed on DB 0.
 
 ### Celery evidence
 
@@ -79,7 +60,7 @@ Takeaways:
 
 #### Findings from the POC run
 
-- `kombu 5.7` (pulled by `celery 5.6`) needs `redis-py>=6.1`. `pyproject.toml` moved from `redis<6` to `redis>=6.1,<7`. The Django `RedisCache` backend works on 6.4 (unit tests are unchanged by the bump).
+- `kombu 5.7` (pulled by `celery 5.6`) needs `redis-py>=6.1`. The project pins `redis<6`. The Django `RedisCache` backend also worked on 6.4, and the pin was left unchanged when the Celery code was removed.
 - `delete_unused_hardware_status` without `--dry-run` fails today against the dev database with Postgres `stack depth limit exceeded`. The same error happens when the command is run directly, so this is not Celery. The batched `pk__in` over composite keys is the likely cause. Not fixed here.
 
 ## Procrastinate POC
@@ -144,7 +125,7 @@ Long jobs:
 - Both tools rerun an interrupted job from the beginning. A job that takes hours should run in chunks, and each chunk should be safe to repeat.
 - `backfill_lab_daily` in `procrastinate_tasks.py` is the example. Each job runs `recompute_lab_daily --day=<day>`, then defers the next day. A kill only repeats the current day, because the earlier days are finished rows.
 - On the dev stack, `start_backfill_lab_daily("2026-11-20", "2026-11-23")` ran four jobs in order and all ended `succeeded`. A second call raised `RuntimeError` and created no job. I did not kill the worker in the middle of a chain. Crash recovery was tested earlier on a single job.
-- Celery needs more setup for the same job. The POC `CELERY_TASK_TIME_LIMIT` of one hour would kill a long chunk, and `visibility_timeout` must be longer than the longest chunk.
+- The Celery POC had a one hour task time limit, which would kill a long chunk, and `visibility_timeout` had to be longer than the longest chunk. That code is no longer in this branch.
 - Procrastinate has no time limit by default. A graceful stop waits for the running chunk, so a deploy takes as long as one chunk.
 
 ## Three-way comparison
