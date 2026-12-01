@@ -14,6 +14,7 @@ from kernelCI_app.constants.localization import ClientStrings
 from kernelCI_app.helpers.errorHandling import (
     create_api_error_response,
     hardware_absence_response,
+    hardware_missing,
 )
 from kernelCI_app.helpers.logger import log_message
 from kernelCI_app.helpers.trees import make_tree_identifier_key
@@ -117,6 +118,10 @@ class HardwareDetailsCommitHistoryView(APIView):
             if absence is not None:
                 return absence
             return Response({"commit_history_table": {}})
+
+        missing = hardware_missing(request, hardware_id)
+        if missing is not None:
+            return missing
 
         commit_history = self._sanitize_checkouts(commit_history_data)
 

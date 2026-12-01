@@ -46,6 +46,17 @@ class BaseTreeDetailsCompare(APIView):
                 error_message="hash_a and hash_b are required",
             )
 
+        missing = _missing_compare(
+            request,
+            origin=params.origin,
+            tree_name=tree_name,
+            git_branch=git_branch,
+            hash_a=params.hash_a,
+            hash_b=params.hash_b,
+        )
+        if missing is not None:
+            return missing
+
         filters = FilterParams(request)
         rows = get_tree_compare_boots_tests_diff(
             data_type=self.data_type,
@@ -64,18 +75,6 @@ class BaseTreeDetailsCompare(APIView):
                 filters.filterTestDurationMax,
             ),
         )
-
-        if not rows:
-            missing = _missing_compare(
-                request,
-                origin=params.origin,
-                tree_name=tree_name,
-                git_branch=git_branch,
-                hash_a=params.hash_a,
-                hash_b=params.hash_b,
-            )
-            if missing is not None:
-                return missing
 
         try:
             response = TreeCompareBootsTestsResponse(root=rows)

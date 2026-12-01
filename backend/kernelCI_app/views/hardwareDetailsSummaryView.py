@@ -638,7 +638,6 @@ class HardwareDetailsSummary(APIView):
                     )
                     if absence is not None:
                         return absence
-                    summary = []
                     unfiltered_summary = []
 
             # The tree table pairs these statuses with each head commit name.
