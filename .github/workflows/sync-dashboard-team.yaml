@@ -64,7 +64,7 @@ jobs:
 
   # Sync the members with the organization and dashboard-team
   sync:
-    if: github.event_name == 'push'
+    if: github.repository == 'kernelci/dashboard' && github.event_name == 'push'
     runs-on: ubuntu-latest
 
     permissions:
