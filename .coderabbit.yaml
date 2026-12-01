@@ -69,8 +69,10 @@ reviews:
   poem: false
   # Source: defaults
   enable_prompt_for_ai_agents: true
-  # Source: defaults
-  path_filters: []
+  path_filters:
+    - '!dashboard/pnpm-lock.yaml'
+    - '!backend/poetry.lock'
+    - '!dashboard/src/routeTree.gen.ts'
   # Source: defaults
   path_instructions: []
   # Source: defaults
@@ -97,14 +99,11 @@ reviews:
     labels: []
     # Source: defaults
     drafts: false
-    # Source: defaults
-    base_branches: []
+    base_branches:
+      - '.*'
     # Source: defaults
     ignore_usernames: []
   finishing_touches:
-    docstrings:
-      # Source: defaults
-      enabled: true
     unit_tests:
       # Source: defaults
       enabled: true
@@ -125,11 +124,6 @@ reviews:
   pre_merge_checks:
     # Source: defaults
     override_requested_reviewers_only: false
-    docstrings:
-      # Source: defaults
-      mode: 'off'
-      # Source: defaults
-      threshold: 80
     title:
       # Source: defaults
       mode: 'off'
@@ -350,11 +344,11 @@ reviews:
     psscriptanalyzer:
       # Source: defaults
       enabled: true
-  # Source: defaults
-  allow_author_approval: true
   auto_approvals:
     # Source: defaults
     enabled: false
+    # Source: defaults
+    allow_author_approval: true
 chat:
   # Source: defaults
   art: false
@@ -417,11 +411,6 @@ knowledge_base:
   # Source: defaults
   linked_repositories: []
 code_generation:
-  docstrings:
-    # Source: defaults
-    language: en-US
-    # Source: defaults
-    path_instructions: []
   unit_tests:
     # Source: defaults
     path_instructions: []
