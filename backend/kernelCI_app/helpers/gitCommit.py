@@ -351,8 +351,9 @@ def _kill_process_group(pid: int) -> None:
 
 # ponytail: RLIMIT_DATA caps heap, not the read-only mmap of packs, so git dies
 # at the allocation that would otherwise push the host into swap. Measured: a
-# fetch's index-pack peaks near 1 GB on a 3.7 GB pack, so 2 GB leaves margin.
-GIT_MEMORY_LIMIT_BYTES = 2 * 1024**3
+# fetch's index-pack peaks near 1 GB on a 3.7 GB pack. A gc repack of an 8.7 GB
+# mirror ran out of memory at 2 GB, so the cap is 3 GB.
+GIT_MEMORY_LIMIT_BYTES = 3 * 1024**3
 
 
 def _limit_git_memory() -> None:
