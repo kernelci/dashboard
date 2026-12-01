@@ -100,6 +100,17 @@ class TreeCompareView(APIView):
                 error_message="hash_a and hash_b are required",
             )
 
+        missing = _missing_compare(
+            request,
+            origin=query_params.origin,
+            tree_name=tree_name,
+            git_branch=git_branch,
+            hash_a=query_params.hash_a,
+            hash_b=query_params.hash_b,
+        )
+        if missing is not None:
+            return missing
+
         commit_hashes = [query_params.hash_a, query_params.hash_b]
         query_kwargs = {
             "commit_hashes": commit_hashes,
@@ -125,17 +136,6 @@ class TreeCompareView(APIView):
             rows=rollup_rows,
             commit_hashes=commit_hashes,
         )
-        if not build_rows and not rollup_rows:
-            missing = _missing_compare(
-                request,
-                origin=query_params.origin,
-                tree_name=tree_name,
-                git_branch=git_branch,
-                hash_a=query_params.hash_a,
-                hash_b=query_params.hash_b,
-            )
-            if missing is not None:
-                return missing
 
         accumulators = {
             commit_hash: _HashAccumulator() for commit_hash in commit_hashes

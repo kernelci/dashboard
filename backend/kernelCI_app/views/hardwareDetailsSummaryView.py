@@ -618,7 +618,6 @@ class HardwareDetailsSummary(APIView):
                     )
                     if absence is not None:
                         return absence
-                    summary = []
                     unfiltered_summary = []
 
             builds_summary, boots_summary, tests_summary = self.aggregate_summaries(

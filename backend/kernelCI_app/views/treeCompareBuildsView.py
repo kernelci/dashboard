@@ -53,6 +53,17 @@ class TreeCompareBuildsView(APIView):
                 error_message="hash_a and hash_b are required",
             )
 
+        missing = _missing_compare(
+            request,
+            origin=query_params.origin,
+            tree_name=tree_name,
+            git_branch=git_branch,
+            hash_a=query_params.hash_a,
+            hash_b=query_params.hash_b,
+        )
+        if missing is not None:
+            return missing
+
         filters = FilterParams(request)
         rows = get_tree_compare_builds_diff(
             hash_a=query_params.hash_a,
@@ -62,18 +73,6 @@ class TreeCompareBuildsView(APIView):
             tree_name=tree_name,
             filters=filters,
         )
-
-        if not rows:
-            missing = _missing_compare(
-                request,
-                origin=query_params.origin,
-                tree_name=tree_name,
-                git_branch=git_branch,
-                hash_a=query_params.hash_a,
-                hash_b=query_params.hash_b,
-            )
-            if missing is not None:
-                return missing
 
         try:
             response = TreeCompareBuildsResponse(root=rows)

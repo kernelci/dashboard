@@ -7,10 +7,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from kernelCI_app.constants.localization import ClientStrings
-from kernelCI_app.helpers.errorHandling import empty_or_missing
+from kernelCI_app.helpers.errorHandling import (
+    empty_instead_of_error,
+    missing_issue_current,
+)
 from kernelCI_app.helpers.filters import FilterParams
 from kernelCI_app.helpers.misc import handle_misc
-from kernelCI_app.queries.issues import get_issue_builds, issue_absence
+from kernelCI_app.queries.issues import get_issue_builds
 from kernelCI_app.typeModels.commonOpenApiParameters import ISSUE_ID_PATH_PARAM
 from kernelCI_app.typeModels.issueDetails import (
     IssueBuildsResponse,
@@ -39,6 +42,12 @@ class IssueDetailsBuilds(APIView):
         except ValidationError as e:
             return Response(data=e.json(), status=HTTPStatus.BAD_REQUEST)
 
+        missing = missing_issue_current(
+            _request, issue_id=path_params.issue_id, version=query_params.version
+        )
+        if missing is not None:
+            return missing
+
         filters = FilterParams(_request)
         builds_data = get_issue_builds(
             issue_id=path_params.issue_id,
@@ -50,13 +59,9 @@ class IssueDetailsBuilds(APIView):
             build["misc"] = handle_misc(build.get("misc"))
 
         if not builds_data:
-            return empty_or_missing(
+            return empty_instead_of_error(
                 _request,
-                missing=lambda: issue_absence(
-                    path_params.issue_id, query_params.version
-                ),
-                missing_message=ClientStrings.ISSUE_NOT_FOUND,
-                empty_message=ClientStrings.ISSUE_BUILDS_NOT_FOUND,
+                error_message=ClientStrings.ISSUE_BUILDS_NOT_FOUND,
                 empty=[],
             )
 

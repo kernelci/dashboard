@@ -5,6 +5,7 @@ from rest_framework.response import Response
 
 from kernelCI_app.constants.localization import ClientStrings
 from kernelCI_app.queries.hardware import hardware_retained
+from kernelCI_app.queries.issues import issue_absence
 from kernelCI_app.queries.tree import get_tree_not_found
 
 
@@ -89,15 +90,30 @@ def missing_tree_current(request, **identity) -> Optional[Response]:
     return missing_tree(request, **identity)
 
 
+def missing_issue_current(request, *, issue_id: str, version) -> Optional[Response]:
+    if not version_at_least(request):
+        return None
+    resource = issue_absence(issue_id, version)
+    if not resource:
+        return None
+    return missing_resource(
+        request, {"error": ClientStrings.ISSUE_NOT_FOUND}, resource=resource
+    )
+
+
+def hardware_missing(request, hardware_id: str) -> Optional[Response]:
+    if version_at_least(request) and not hardware_retained(hardware_id):
+        return missing_resource(
+            request,
+            {"error": ClientStrings.HARDWARE_NOT_FOUND},
+            resource="hardware",
+        )
+    return None
+
+
 def hardware_absence_response(request, hardware_id: str, message: str):
     if not version_at_least(request):
         return create_api_error_response(
             error_message=message, status_code=HTTPStatus.OK
         )
-    if hardware_retained(hardware_id):
-        return None
-    return missing_resource(
-        request,
-        {"error": ClientStrings.HARDWARE_NOT_FOUND},
-        resource="hardware",
-    )
+    return hardware_missing(request, hardware_id)

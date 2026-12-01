@@ -112,6 +112,19 @@ def test_later_contract_keeps_its_version_label(monkeypatch):
     _metrics.api_contract.labels.assert_called_with(endpoint="schema", contract="v3")
 
 
+def test_unresolved_request_is_an_unknown_contract(monkeypatch):
+    _fake_metrics(monkeypatch)
+    request = RequestFactory().get("/api/v2/no-such")
+    request.resolver_match = None
+    _middleware()(request)
+
+    from kernelCI_app.middleware.backendRequestMetricsMiddleware import _metrics
+
+    _metrics.api_contract.labels.assert_called_with(
+        endpoint="unknown", contract="unknown"
+    )
+
+
 def test_api_request_records_client_on_counter_and_histogram(monkeypatch):
     counter, histogram = _fake_metrics(monkeypatch)
     django_latency = MagicMock()
