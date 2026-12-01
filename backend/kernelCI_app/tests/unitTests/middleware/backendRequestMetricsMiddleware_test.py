@@ -110,6 +110,7 @@ def test_later_contract_keeps_its_version_label(monkeypatch):
     from kernelCI_app.middleware.backendRequestMetricsMiddleware import _metrics
 
     _metrics.api_contract.labels.assert_called_with(endpoint="schema", contract="v3")
+    _metrics.api_contract.labels.return_value.inc.assert_called_once()
 
 
 def test_unresolved_request_is_an_unknown_contract(monkeypatch):

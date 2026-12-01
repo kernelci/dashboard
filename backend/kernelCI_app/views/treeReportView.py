@@ -2,7 +2,7 @@ from http import HTTPStatus
 from urllib.parse import quote_plus
 
 from django.http import HttpRequest
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from pydantic import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -31,7 +31,20 @@ class TreeReport(APIView):
     has_missing_resource = True
 
     @extend_schema(
-        responses=TreeReportResponse,
+        responses={
+            HTTPStatus.OK: TreeReportResponse,
+            HTTPStatus.BAD_REQUEST: OpenApiResponse(
+                response={
+                    "type": "object",
+                    "properties": {"error": {"type": "string"}},
+                    "required": ["error"],
+                },
+                description=(
+                    "A query parameter is invalid, or the minimum age "
+                    "is not less than the maximum age."
+                ),
+            ),
+        },
         parameters=[TreeReportQueryParameters],
         methods=["GET"],
     )

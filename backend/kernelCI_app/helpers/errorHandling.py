@@ -19,7 +19,7 @@ NOT_FOUND_SINCE = 2
 
 
 def version_number(version) -> Optional[int]:
-    if isinstance(version, str) and version.startswith("v") and version[1:].isdigit():
+    if isinstance(version, str) and version.startswith("v") and version[1:].isdecimal():
         return int(version[1:])
     return None
 

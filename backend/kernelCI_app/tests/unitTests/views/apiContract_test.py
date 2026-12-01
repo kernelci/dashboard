@@ -58,6 +58,12 @@ class TestMissingResourceContract(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data, [])
 
+    def test_superscript_version_stays_a_normal_404(self):
+        response = self.client.get("/api/v²/build/missing-build")
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response["Deprecation"], "true")
+
     def test_v3_path_is_not_marked_deprecated(self):
         response = self.client.get("/api/v3/build/missing-build")
 
