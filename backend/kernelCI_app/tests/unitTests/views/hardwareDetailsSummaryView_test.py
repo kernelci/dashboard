@@ -167,6 +167,37 @@ class TestHardwareDetailsSummarySkipTwinQuery(SimpleTestCase):
         self.assertEqual(response.data["error"], ClientStrings.HARDWARE_NOT_FOUND)
         mock_query.assert_not_called()
 
+    def test_v2_empty_head_summary_keeps_selected_counts(self):
+        with (
+            patch(HEADS_PATCH, return_value=self.heads),
+            patch(QUERY_PATCH) as mock_query,
+            patch(
+                "kernelCI_app.helpers.errorHandling.hardware_retained",
+                return_value=True,
+            ),
+        ):
+            mock_query.side_effect = [[SUMMARY_ROW], []]
+            response = self._post(
+                self._body(selectedCommits={"0": "deadbeef"}),
+                version="v2",
+            )
+
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        self.assertEqual(response.data["summary"]["builds"]["status"]["PASS"], 1)
+        self.assertEqual(response.data["common"]["trees"], [])
+        self.assertEqual(mock_query.call_count, 2)
+
+    def test_legacy_empty_head_summary_stays_error(self):
+        with (
+            patch(HEADS_PATCH, return_value=self.heads),
+            patch(QUERY_PATCH) as mock_query,
+        ):
+            mock_query.side_effect = [[SUMMARY_ROW], []]
+            response = self._post(self._body(selectedCommits={"0": "deadbeef"}))
+
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        self.assertEqual(response.data, {"error": ClientStrings.HARDWARE_NOT_FOUND})
+
     def test_v2_known_hardware_with_no_heads_is_empty_summary(self):
         with (
             patch(HEADS_PATCH, return_value=[]),

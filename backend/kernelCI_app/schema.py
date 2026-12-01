@@ -60,6 +60,18 @@ def versioned_contract(result, generator, request, public):
             },
         }
 
+    success_schema = {
+        "#/components/schemas/TreeLatestResponseOrError": (
+            "#/components/schemas/TreeLatestResponse"
+        ),
+        "#/components/schemas/SummaryResponseOrError": (
+            "#/components/schemas/SummaryResponse"
+        ),
+        "#/components/schemas/TreeDetailsFullResponseOrError": (
+            "#/components/schemas/TreeDetailsFullResponse"
+        ),
+    }
+
     for path, path_item in result.get("paths", {}).items():
         if not isinstance(path_item, dict):
             continue
@@ -70,4 +82,19 @@ def versioned_contract(result, generator, request, public):
                 operation["deprecated"] = True
             elif path in not_found_paths:
                 operation.setdefault("responses", {})["404"] = missing
+            if number is not None and number >= NOT_FOUND_SINCE:
+                _use_success_schema(operation, success_schema)
     return result
+
+
+def _use_success_schema(operation, success_schema):
+    schema = (
+        operation.get("responses", {})
+        .get("200", {})
+        .get("content", {})
+        .get("application/json", {})
+        .get("schema", {})
+    )
+    ref = schema.get("$ref")
+    if ref in success_schema:
+        schema["$ref"] = success_schema[ref]

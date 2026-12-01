@@ -220,17 +220,18 @@ class BackendRequestMetricsMiddleware:
                 endpoint=labels["endpoint"],
                 client=labels["client"],
             )
-            namespace = getattr(
-                getattr(request, "resolver_match", None), "namespace", None
-            )
+            resolver_match = getattr(request, "resolver_match", None)
+            namespace = getattr(resolver_match, "namespace", None)
             number = version_number(namespace)
+            if resolver_match is None:
+                contract = UNKNOWN
+            elif number is not None and number >= NOT_FOUND_SINCE:
+                contract = namespace
+            else:
+                contract = "legacy"
             get_metrics().api_contract.labels(
                 endpoint=labels["endpoint"],
-                contract=(
-                    namespace
-                    if number is not None and number >= NOT_FOUND_SINCE
-                    else "legacy"
-                ),
+                contract=contract,
             ).inc()
         return response
 

@@ -17,5 +17,8 @@ class ApiDeprecationMiddleware:
         if path.startswith("/api/") and (number is None or number < NOT_FOUND_SINCE):
             response["Deprecation"] = "true"
             successor = f"/api/v{NOT_FOUND_SINCE}/" + path[len("/api/") :]
+            query = request.META.get("QUERY_STRING")
+            if query:
+                successor = f"{successor}?{query}"
             response["Link"] = f'<{successor}>; rel="successor-version"'
         return response
