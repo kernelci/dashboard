@@ -39,7 +39,11 @@ from kernelCI_app.typeModels.labDetails import (
 
 
 def _finish_lab(request, lab_name: str, result, *, empty: bool) -> Response:
-    if empty and version_at_least(request) and not Labs.objects.filter(name=lab_name).exists():
+    if (
+        empty
+        and version_at_least(request)
+        and not Labs.objects.filter(name=lab_name).exists()
+    ):
         return missing_resource(
             request,
             {"error": ClientStrings.LAB_NOT_FOUND},

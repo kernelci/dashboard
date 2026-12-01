@@ -123,9 +123,7 @@ def test_filters_matching_nothing_are_not_missing(checkout):
     Builds.objects.create(
         id="passing-build", checkout=checkout, origin="maestro", status="PASS"
     )
-    with patch(
-        "kernelCI_app.helpers.errorHandling.get_tree_not_found"
-    ) as existence:
+    with patch("kernelCI_app.helpers.errorHandling.get_tree_not_found") as existence:
         response = APIClient().get(f"{BASE}/summary", {"filter_build.status": "FAIL"})
     assert response.status_code == 200
     assert "error" not in response.json()
