@@ -1,11 +1,16 @@
 from unittest.mock import patch
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 from rest_framework.test import APIClient
 
 from kernelCI_app.constants.localization import ClientStrings
 
 
+@override_settings(
+    CACHES={
+        "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},
+    }
+)
 class TestMissingResourceContract(SimpleTestCase):
     def setUp(self):
         self.client = APIClient()

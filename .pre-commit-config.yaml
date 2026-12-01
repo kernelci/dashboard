@@ -82,15 +82,18 @@ repos:
           import os, subprocess, sys;
           os.chdir("backend")
           subprocess.run(["poetry", "install"], capture_output=True)
-          spectacular = subprocess.run(["poetry", "run", "python", "manage.py", "spectacular"], capture_output=True, text=True)
-          new_schema = spectacular.stdout
-          with open("schema.yml") as f:
-              old_schema = f.read()
-          if new_schema != old_schema:
-              print("Schema is not up-to-date. Run \"python manage.py spectacular --file schema.yml\" to regenerate it")
-              sys.exit(1)
+          for version, filename in (("v1", "schema.yml"), ("v2", "schema.v2.yml")):
+              spectacular = subprocess.run(["poetry", "run", "python", "manage.py", "spectacular", "--api-version", version], capture_output=True, text=True)
+              if spectacular.returncode:
+                  sys.stderr.write(spectacular.stderr)
+                  sys.exit(spectacular.returncode)
+              with open(filename) as f:
+                  old_schema = f.read()
+              if spectacular.stdout != old_schema:
+                  print(filename + " is not up-to-date. Run backend/generate-schema.sh")
+                  sys.exit(1)
           '
-        files: 'backend/(.*\.py|schema.yml)'
+        files: 'backend/(.*\.py|schema.yml|schema.v2.yml)'
         pass_filenames: false
         language: python
         language_version: '3.12'
