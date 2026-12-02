@@ -1,4 +1,4 @@
-import type { AxiosRequestConfig } from 'axios';
+import { AxiosError, isAxiosError, type AxiosRequestConfig } from 'axios';
 import { describe, expect, it } from 'vitest';
 
 import { getMissingTreeResource } from '@/utils/treeDetails';
@@ -94,17 +94,30 @@ describe('v2 contract', () => {
     expect(seen).toBe('/api/v3/tree/');
   });
 
+  const notFound = (data: unknown): AxiosRequestConfig => ({
+    adapter: async (config): Promise<never> => {
+      throw new AxiosError(
+        'Not Found',
+        AxiosError.ERR_BAD_REQUEST,
+        config,
+        null,
+        {
+          data,
+          status: 404,
+          statusText: 'Not Found',
+          headers: {},
+          config,
+        },
+      );
+    },
+  });
+
   it('turns a 404 body into a missing-resource error', async () => {
     const body = { error: 'Build not found', resource: 'build' };
-    const error: unknown = await RequestData.get('/api/build/missing', {
-      adapter: async config => ({
-        data: body,
-        status: 404,
-        statusText: 'Not Found',
-        headers: {},
-        config,
-      }),
-    }).catch((caught: unknown) => caught);
+    const error: unknown = await RequestData.get(
+      '/api/build/missing',
+      notFound(body),
+    ).catch((caught: unknown) => caught);
 
     expect(error).toBeInstanceOf(ApiError);
     if (!(error instanceof ApiError)) {
@@ -113,5 +126,15 @@ describe('v2 contract', () => {
     expect(error.message).toBe('404:Build not found');
     expect(error.data).toEqual(body);
     expect(retryHandler()(0, error)).toBe(false);
+  });
+
+  it('keeps a route 404 as a request error', async () => {
+    const error: unknown = await RequestData.get(
+      '/api/no-such-route',
+      notFound('<html>Page not found</html>'),
+    ).catch((caught: unknown) => caught);
+
+    expect(error).not.toBeInstanceOf(ApiError);
+    expect(isAxiosError(error)).toBe(true);
   });
 });

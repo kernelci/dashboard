@@ -325,7 +325,7 @@ class BaseTreeDetailsSummary(APIView):
                     status_code=HTTPStatus.OK,
                 )
 
-        if not builds_rows:
+        if not builds_rows and rollup_rows:
             notification = create_endpoint_notification(
                 message="Found checkout without builds",
                 request=request,
@@ -344,19 +344,17 @@ class BaseTreeDetailsSummary(APIView):
         # We only use the rollup rows if they exist and we have no other constraints
         if rollup_rows and not should_fallback_to_legacy:
             self._sanitize_rollup_rows(rollup_rows)
-        else:
-            if should_fallback_to_legacy:
-                out(
-                    f"Path filter detected for commit {commit_hash} "
-                    f"(origin={origin_param}, tree={tree_name}, git_url={git_url_param}), "
-                    "falling back to legacy query for accurate test/boot summary"
-                )
-            else:
-                out(
-                    f"Rollup data empty for commit {commit_hash} "
-                    f"(origin={origin_param}, tree={tree_name}, git_url={git_url_param}), "
-                    f"falling back to legacy query"
-                )
+        elif builds_rows:
+            reason = (
+                "Path filter detected"
+                if should_fallback_to_legacy
+                else "Rollup data empty"
+            )
+            out(
+                f"{reason} for commit {commit_hash} "
+                f"(origin={origin_param}, tree={tree_name}, git_url={git_url_param}), "
+                "falling back to legacy query"
+            )
             legacy_rows = get_tree_details_data(
                 origin_param=origin_param,
                 git_url_param=git_url_param,
