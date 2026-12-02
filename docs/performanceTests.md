@@ -14,7 +14,9 @@ K6 is used for performance and load testing of API endpoints.
 ### Quick Start
 
 1. Place a database dump at `./k6/data/dump.sql`. See `./k6/data/README.md`. Without it the database is empty and the tests fail.
-2. Run the tests using Docker Compose:
+2. From the repository root, run `make k6` (or `make k6 TESTS="treeListing hardwareDetails"` to run only some tests). It rebuilds the images, runs the tests with your user id and removes the containers afterwards.
+
+Or run the tests directly using Docker Compose:
 
 ```bash
 docker compose -f docker-compose.k6.yml up --build --abort-on-container-exit --exit-code-from k6
