@@ -604,10 +604,6 @@ function HardwareDetails(): JSX.Element {
             />
           )}
           <div className="mt-5">
-            <HardwareRegistryStrip
-              info={summaryResponse.data?.common.registry}
-              className="mb-6"
-            />
             {!!treeData && (
               <>
                 <HardwareHeader
@@ -641,6 +637,10 @@ function HardwareDetails(): JSX.Element {
                 />
               )}
             </div>
+            <HardwareRegistryStrip
+              info={summaryResponse.data?.common.registry}
+              className="mt-6"
+            />
           </div>
         </div>
       </QuerySwitcher>
