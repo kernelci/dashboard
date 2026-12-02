@@ -18,8 +18,7 @@ export default function () {
     });
 
     const issueData = JSON.parse(issueListingRes.body);
-    if (!issueData || issueData.length === 0 || issueData["issues"].length === 0) {
-        console.log("No issues found, cannot proceed with details page test.");
+    if (!check(issueData, { 'issue listing has issues': (d) => !!(d && d.issues && d.issues.length > 0) })) {
         return;
     }
 
