@@ -1,5 +1,6 @@
 import http from "k6/http";
 import { check } from "k6";
+import { startTimestampInSeconds, endTimestampInSeconds } from "./lib/dump.js";
 
 export const options = {
     thresholds: { checks: ['rate==1'] },
@@ -10,7 +11,9 @@ export const options = {
 */
 export default function () {
     const issueListingRes = http.get(
-        "http://test-backend:8000/api/issue/?interval_in_days=5&filter_issue.culprit=code&filter_issue.options=hasIncident"
+        "http://test-backend:8000/api/issue/?startTimestampInSeconds=" + startTimestampInSeconds +
+        "&endTimestampInSeconds=" + endTimestampInSeconds +
+        "&filter_issue.culprit=code&filter_issue.options=hasIncident"
     );
     check(issueListingRes, {
         'issue listing status is 200': (r) => r.status === 200,
