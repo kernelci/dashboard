@@ -4,8 +4,9 @@ from django.db import connection
 from django.db.models import Q
 
 from kernelCI_app.cache import get_query_cache, set_query_cache
-from kernelCI_app.constants.general import UNKNOWN_STRING
+from kernelCI_app.constants.general import UNCATEGORIZED_STRING, UNKNOWN_STRING
 from kernelCI_app.constants.localization import ClientStrings
+from kernelCI_app.constants.process_pending import ROLLUP_STATUS_FIELDS
 from kernelCI_app.helpers.database import dict_fetchall
 from kernelCI_app.helpers.labFilter import lab_filter_sql, test_side_lab_sql
 from kernelCI_app.helpers.treeCompare import (
@@ -1527,6 +1528,106 @@ def get_latest_tree(
     query = query.order_by("-start_time").first()
 
     return query
+
+
+def get_tree_commits_history_rollup(
+    *,
+    commit_hashes: list[str],
+    origin: str,
+    git_url: Optional[str],
+    git_branch: Optional[str],
+    tree_name: Optional[str],
+    hardware: Optional[list[str]] = None,
+) -> list[dict]:
+    """Boot and test counters from tree_tests_rollup, one row per commit group.
+
+    Hardware filters the sums, not the rows, so a commit without a match still
+    returns zeros instead of looking like a commit with no rollup.
+    """
+    cache_key = "treeCommitsHistoryRollup"
+    params = {
+        "commit_hashes": commit_hashes,
+        "origin_param": origin,
+        "git_url_param": git_url,
+        "git_branch_param": git_branch,
+        "tree_name": tree_name,
+        "hardware": hardware or None,
+        "uncategorized": f"{UNCATEGORIZED_STRING},NULL",
+    }
+    rows = get_query_cache(cache_key, params)
+    if rows is not None:
+        return rows
+
+    checkout_clauses = create_checkouts_where_clauses(
+        git_url=git_url, git_branch=git_branch, tree_name=tree_name
+    )
+    tree_name_clause = checkout_clauses.get("tree_name_clause")
+    git_url_clause = checkout_clauses.get("git_url_clause")
+    tree_name_full_clause = "AND " + tree_name_clause if tree_name_clause else ""
+    git_url_full_clause = "AND " + git_url_clause if git_url_clause else ""
+
+    sums = ",\n".join(
+        f"SUM(tr.{field}) FILTER (WHERE %(hardware)s::text[] IS NULL"
+        f" OR tr.hardware_key = ANY(%(hardware)s)"
+        f" OR tr.test_platform = ANY(%(hardware)s)) AS {field}"
+        for field in ROLLUP_STATUS_FIELDS.values()
+    )
+
+    query = f"""
+        WITH relevant_checkouts AS (
+            SELECT DISTINCT ON (c.git_commit_hash)
+                c.git_commit_hash,
+                c.git_commit_name,
+                c.git_commit_tags,
+                c.start_time,
+                c.tree_name,
+                c.git_repository_branch,
+                c.git_repository_url,
+                c.origin
+            FROM checkouts c
+            WHERE c.git_commit_hash = ANY(%(commit_hashes)s)
+                AND c.origin = %(origin_param)s
+                AND {checkout_clauses["git_branch_clause"]}
+                {tree_name_full_clause}
+                {git_url_full_clause}
+            ORDER BY c.git_commit_hash, c.start_time DESC
+        )
+        SELECT
+            rc.git_commit_hash,
+            rc.git_commit_name,
+            rc.git_commit_tags,
+            rc.start_time,
+            ARRAY[tr.build_compiler, tr.build_architecture] AS compiler_arch,
+            tr.build_config_name AS config_name,
+            NULL AS lab,
+            CASE
+                WHEN tr.issue_id IS NOT NULL THEN ARRAY[
+                    tr.issue_id || ',' || COALESCE(tr.issue_version::text, 'NULL')
+                ]
+                WHEN tr.issue_uncategorized THEN ARRAY[%(uncategorized)s]
+            END AS known_issues,
+            false AS is_build,
+            NOT tr.is_boot AS is_test,
+            tr.is_boot,
+            {sums}
+        FROM tree_tests_rollup tr
+        INNER JOIN relevant_checkouts rc ON (
+            tr.git_commit_hash = rc.git_commit_hash
+            AND tr.origin = rc.origin
+            AND tr.tree_name IS NOT DISTINCT FROM rc.tree_name
+            AND tr.git_repository_branch IS NOT DISTINCT FROM rc.git_repository_branch
+            AND tr.git_repository_url IS NOT DISTINCT FROM rc.git_repository_url
+        )
+        GROUP BY
+            rc.git_commit_hash, rc.git_commit_name, rc.git_commit_tags,
+            rc.start_time, compiler_arch, config_name, known_issues, tr.is_boot
+    """
+
+    with connection.cursor() as cursor:
+        cursor.execute(query, params)
+        rows = dict_fetchall(cursor=cursor)
+    set_query_cache(key=cache_key, params=params, rows=rows, compress=True)
+    return rows
 
 
 def _get_compare_checkout_clauses(
