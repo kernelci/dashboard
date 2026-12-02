@@ -19,7 +19,7 @@ export default function () {
     });
     
     const mainlineLatestData = JSON.parse(mainlineLatestRes.body);
-    if (mainlineLatestData) {
+    if (check(mainlineLatestData, { 'mainline latest has api_url': (d) => !!(d && d.api_url) })) {
         const mainlineDetailsRes = http.get(`http://test-backend:8000${mainlineLatestData.api_url}`);
         check(mainlineDetailsRes, {
             'mainline details status is 200': (r) => r.status === 200,
@@ -37,7 +37,7 @@ export default function () {
     });
 
     const nextLatestData = JSON.parse(nextLatestRes.body);
-    if (nextLatestData) {
+    if (check(nextLatestData, { 'next latest has api_url': (d) => !!(d && d.api_url) })) {
         const treeDetailsRes = http.get(`http://test-backend:8000${nextLatestData.api_url}`);
         check(treeDetailsRes, {
             'next details status is 200': (r) => r.status === 200,
