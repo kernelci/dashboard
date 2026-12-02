@@ -87,6 +87,9 @@ services:
         build:
             context: ./k6
             dockerfile: Dockerfile
+        # Results are a bind mount owned by the host user; run k6 with that uid/gid
+        # so summaries can be written (e.g. K6_UID=$(id -u) K6_GID=$(id -g)).
+        user: "${K6_UID:-1000}:${K6_GID:-1000}"
         volumes:
             - ./k6/results:/results
         networks:
