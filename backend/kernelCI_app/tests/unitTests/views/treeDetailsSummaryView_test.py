@@ -216,16 +216,27 @@ class TestTreeDetailsSummaryRollupFallback(SimpleTestCase):
         error without attempting the legacy query."""
         mock_get_rollup.return_value = []
         mock_get_builds.return_value = []
+        v2_request = self._make_request()
+        v2_request.version = "v2"
 
-        with patch(
-            "kernelCI_app.helpers.errorHandling.get_tree_not_found",
-            return_value=None,
+        with (
+            patch(
+                "kernelCI_app.helpers.errorHandling.get_tree_not_found",
+                return_value=None,
+            ),
+            patch(
+                "kernelCI_app.views.treeDetailsSummaryView.send_discord_notification"
+            ) as mock_notify,
         ):
             response = self.view.get(self._make_request(), commit_hash=COMMIT_HASH)
+            v2_response = self.view.get(v2_request, commit_hash=COMMIT_HASH)
 
         self.assertEqual(response.status_code, 200)
         self.assertIn("error", response.data)
+        self.assertEqual(v2_response.status_code, 200)
+        self.assertNotIn("error", v2_response.data)
 
+        mock_notify.assert_not_called()
         mock_get_legacy_data.assert_not_called()
         mock_out.assert_not_called()
 
