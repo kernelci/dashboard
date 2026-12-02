@@ -49,7 +49,6 @@ const usePrefersHover = (): boolean => {
 };
 
 const stopRowNavigation = (event: MouseEvent<HTMLElement>): void => {
-  event.preventDefault();
   event.stopPropagation();
 };
 
