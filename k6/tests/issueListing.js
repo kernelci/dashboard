@@ -1,5 +1,6 @@
 import http from "k6/http";
 import { check } from "k6";
+import { maxResponseTimeMs } from "./lib/limits.js";
 import { startTimestampInSeconds, endTimestampInSeconds } from "./lib/dump.js";
 
 const window = `startTimestampInSeconds=${startTimestampInSeconds}&endTimestampInSeconds=${endTimestampInSeconds}`;
@@ -13,12 +14,12 @@ export default function () {
     const defaultRes = http.get(`http://test-backend:8000/api/issue/?${window}&filter_issue.culprit=code&filter_issue.options=hasIncident`);
     check(defaultRes, {
         'filtered listing status is 200': (r) => r.status === 200,
-        'filtered listing response time < 500ms': (r) => r.timings.duration < 500,
+        'filtered listing response time within limit': (r) => r.timings.duration < maxResponseTimeMs,
     });
 
     const cleanRes = http.get(`http://test-backend:8000/api/issue/?${window}`);
     check(cleanRes, {
         'clean listing status is 200': (r) => r.status === 200,
-        'clean listing response time < 500ms': (r) => r.timings.duration < 500,
+        'clean listing response time within limit': (r) => r.timings.duration < maxResponseTimeMs,
     });
 }

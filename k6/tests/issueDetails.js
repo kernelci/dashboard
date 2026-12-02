@@ -1,5 +1,6 @@
 import http from "k6/http";
 import { check } from "k6";
+import { maxResponseTimeMs } from "./lib/limits.js";
 import { startTimestampInSeconds, endTimestampInSeconds } from "./lib/dump.js";
 
 export const options = {
@@ -36,7 +37,7 @@ export default function () {
     );
     check(issueDetailsRes, {
         'issue details status is 200': (r) => r.status === 200,
-        'issue details response time < 500ms': (r) => r.timings.duration < 500,
+        'issue details response time within limit': (r) => r.timings.duration < maxResponseTimeMs,
         'issue details has body': (r) => r.body && r.body.length > 0,
     });
 }

@@ -1,5 +1,6 @@
 import http from "k6/http";
 import { check } from "k6";
+import { maxResponseTimeMs } from "./lib/limits.js";
 
 export const options = {
     thresholds: { checks: ['rate==1'] },
@@ -26,6 +27,6 @@ export default function () {
     );
     check(nextCommitsRes, {
         'next details status is 200': (r) => r.status === 200,
-        'next details response time < 500ms': (r) => r.timings.duration < 500,
+        'next details response time within limit': (r) => r.timings.duration < maxResponseTimeMs,
     });
 }
