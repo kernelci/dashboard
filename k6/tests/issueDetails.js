@@ -29,7 +29,7 @@ export default function () {
     const issueVersion = selectedIssue.version;
 
     const issueDetailsRes = http.get(
-        `http://test-backend:8000/api/issue/${issueId}/?version=${issueVersion}`
+        `http://test-backend:8000/api/issue/${issueId}?version=${issueVersion}`
     );
     check(issueDetailsRes, {
         'issue details status is 200': (r) => r.status === 200,
