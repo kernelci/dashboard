@@ -1,6 +1,10 @@
 import http from "k6/http";
 import { check } from "k6";
 
+export const options = {
+    thresholds: { checks: ['rate==1'] },
+};
+
 export default function () {
     const defaultRes = http.get('http://test-backend:8000/api/tree');
     check(defaultRes, {

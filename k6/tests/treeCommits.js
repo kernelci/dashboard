@@ -1,6 +1,10 @@
 import http from "k6/http";
 import { check } from "k6";
 
+export const options = {
+    thresholds: { checks: ['rate==1'] },
+};
+
 /*
 * Retrieves the latest commit for the next/master tree, then fetches
 * the commits associated with that tree.

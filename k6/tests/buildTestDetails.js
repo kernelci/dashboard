@@ -1,6 +1,10 @@
 import http from "k6/http";
 import { check } from "k6";
 
+export const options = {
+    thresholds: { checks: ['rate==1'] },
+};
+
 
 /*
 * This test simulates user behavior for the Build and Test Details pages.

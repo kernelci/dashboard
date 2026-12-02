@@ -1,6 +1,10 @@
 import http from "k6/http";
 import { check } from "k6";
 
+export const options = {
+    thresholds: { checks: ['rate==1'] },
+};
+
 export default function () {
     // The default frontend page already has some filters
     const defaultRes = http.get('http://test-backend:8000/api/issue/?filter_issue.culprit=code&filter_issue.options=hasIncident');

@@ -1,6 +1,10 @@
 import http from "k6/http";
 import { check } from "k6";
 
+export const options = {
+    thresholds: { checks: ['rate==1'] },
+};
+
 /*
 * Retrieves the issue details for a random issue on the issue listing page.
 */

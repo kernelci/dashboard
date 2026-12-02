@@ -3,6 +3,7 @@ import { check } from "k6";
 
 export const options = {
     iterations: 100,
+    thresholds: { checks: ['rate==1'] },
 };
 
 export default function () {

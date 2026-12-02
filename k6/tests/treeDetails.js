@@ -1,6 +1,10 @@
 import http from "k6/http";
 import { check } from "k6";
 
+export const options = {
+    thresholds: { checks: ['rate==1'] },
+};
+
 /*
 * This test simulates user behavior for the Tree Details page.
 * It fetches the most recent commit from both mainline and next branches,
