@@ -36,13 +36,13 @@ http.interceptors.response.use(
       error.response?.status === HttpStatusCode.NotFound
     ) {
       const data: unknown = error.response.data;
-      const body =
-        typeof data === 'object' && data !== null
-          ? (data as { error?: unknown })
-          : undefined;
       const message =
-        typeof body?.error === 'string' ? body.error : 'Not found';
-      return Promise.reject(new ApiError(`404:${message}`, data));
+        typeof data === 'object' && data !== null
+          ? (data as { error?: unknown }).error
+          : undefined;
+      if (typeof message === 'string') {
+        return Promise.reject(new ApiError(`404:${message}`, data));
+      }
     }
     return Promise.reject(error);
   },
