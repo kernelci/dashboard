@@ -19,8 +19,7 @@ export default function () {
     }
 
     const nextCommitsRes = http.get(
-        `http://test-backend:8000/api/tree/next/master/\
-        b5a4da2c459f79a2c87c867398f1c0c315779781/commits`
+        `http://test-backend:8000/api/tree/next/master/b5a4da2c459f79a2c87c867398f1c0c315779781/commits`
     );
     check(nextCommitsRes, {
         'next details status is 200': (r) => r.status === 200,

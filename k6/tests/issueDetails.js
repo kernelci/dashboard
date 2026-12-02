@@ -6,8 +6,7 @@ import { check } from "k6";
 */
 export default function () {
     const issueListingRes = http.get(
-        "https://test-backend:8000/api/issue/\
-        ?interval_in_days=5&filter_issue.culprit=code&filter_issue.options=hasIncident"
+        "http://test-backend:8000/api/issue/?interval_in_days=5&filter_issue.culprit=code&filter_issue.options=hasIncident"
     );
     check(issueListingRes, {
         'issue listing status is 200': (r) => r.status === 200,
@@ -27,7 +26,7 @@ export default function () {
     const issueVersion = selectedIssue.version;
 
     const issueDetailsRes = http.get(
-        `https://test-backend:8000/api/issue/${issueId}/?version=${issueVersion}`
+        `http://test-backend:8000/api/issue/${issueId}/?version=${issueVersion}`
     );
     check(issueDetailsRes, {
         'issue details status is 200': (r) => r.status === 200,
