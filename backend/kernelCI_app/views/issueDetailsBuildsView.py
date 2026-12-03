@@ -6,10 +6,8 @@ from pydantic import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from kernelCI_app.constants.localization import ClientStrings
 from kernelCI_app.helpers.errorHandling import (
-    empty_instead_of_error,
-    missing_issue_current,
+    missing_issue,
 )
 from kernelCI_app.helpers.filters import FilterParams
 from kernelCI_app.helpers.misc import handle_misc
@@ -42,8 +40,8 @@ class IssueDetailsBuilds(APIView):
         except ValidationError as e:
             return Response(data=e.json(), status=HTTPStatus.BAD_REQUEST)
 
-        missing = missing_issue_current(
-            _request, issue_id=path_params.issue_id, version=query_params.version
+        missing = missing_issue(
+            issue_id=path_params.issue_id, version=query_params.version
         )
         if missing is not None:
             return missing
@@ -59,11 +57,7 @@ class IssueDetailsBuilds(APIView):
             build["misc"] = handle_misc(build.get("misc"))
 
         if not builds_data:
-            return empty_instead_of_error(
-                _request,
-                error_message=ClientStrings.ISSUE_BUILDS_NOT_FOUND,
-                empty=[],
-            )
+            return Response([], status=HTTPStatus.OK)
 
         try:
             valid_response = IssueBuildsResponse(builds_data)

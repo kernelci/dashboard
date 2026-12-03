@@ -154,24 +154,38 @@ class TestHardwareDetailsBootsView(SimpleTestCase):
         self.assertEqual(response.status_code, HTTPStatus.BAD_REQUEST)
         self.assertEqual(response.data, {"error": ClientStrings.INVALID_TIMESTAMP})
 
+    @patch(
+        "kernelCI_app.helpers.errorHandling.hardware_retained",
+        return_value=False,
+    )
     @patch("kernelCI_app.views.hardwareDetailsBootsView.unstable_parse_post_body")
     @patch("kernelCI_app.views.hardwareDetailsBootsView.get_hardware_trees_data")
-    def test_post_no_trees(self, mock_get_trees, mock_parse_body):
+    def test_post_no_trees(self, mock_get_trees, mock_parse_body, _retained):
         mock_get_trees.return_value = []
 
         request = self.factory.post(self.url, data={}, format="json")
         response = self.view.post(request, self.hardware_id)
 
-        self.assertEqual(response.status_code, HTTPStatus.OK)
-        self.assertEqual(response.data, {"error": ClientStrings.HARDWARE_NO_COMMITS})
+        self.assertEqual(response.status_code, HTTPStatus.NOT_FOUND)
+        self.assertEqual(response.data["resource"], "hardware")
+        self.assertEqual(response.data["error"], ClientStrings.HARDWARE_NOT_FOUND)
         mock_parse_body.assert_called_once_with(instance=self.view, request=request)
 
+    @patch(
+        "kernelCI_app.helpers.errorHandling.hardware_retained",
+        return_value=True,
+    )
     @patch("kernelCI_app.views.hardwareDetailsBootsView.unstable_parse_post_body")
     @patch("kernelCI_app.views.hardwareDetailsBootsView.get_hardware_trees_data")
     @patch("kernelCI_app.views.hardwareDetailsBootsView.get_trees_with_selected_commit")
     @patch("kernelCI_app.views.hardwareDetailsBootsView.get_hardware_details_data")
     def test_post_no_records(
-        self, mock_get_details, mock_get_trees_selected, mock_get_trees, mock_parse_body
+        self,
+        mock_get_details,
+        mock_get_trees_selected,
+        mock_get_trees,
+        mock_parse_body,
+        _retained,
     ):
         mock_get_trees.return_value = [{"tree": "data"}]
         mock_get_trees_selected.return_value = [{"tree": "data"}]
@@ -181,9 +195,7 @@ class TestHardwareDetailsBootsView(SimpleTestCase):
         response = self.view.post(request, self.hardware_id)
 
         self.assertEqual(response.status_code, HTTPStatus.OK)
-        self.assertEqual(
-            response.data, {"error": ClientStrings.HARDWARE_BOOTS_NOT_FOUND}
-        )
+        self.assertEqual(response.data, {"boots": []})
         mock_parse_body.assert_called_once_with(instance=self.view, request=request)
 
     @patch("kernelCI_app.views.hardwareDetailsBootsView.unstable_parse_post_body")

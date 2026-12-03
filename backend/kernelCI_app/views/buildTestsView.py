@@ -28,12 +28,10 @@ class BuildTests(APIView):
 
         if not result:
             return empty_or_missing(
-                request,
                 missing=lambda: (
                     None if Builds.objects.filter(pk=build_id).exists() else "build"
                 ),
                 missing_message=ClientStrings.BUILD_DETAILS_NOT_FOUND,
-                empty_message=ClientStrings.BUILDS_TEST_NOT_FOUND,
                 empty=[],
             )
 

@@ -31,12 +31,10 @@ class BuildIssuesView(APIView):
 
         if len(build_issues) == 0:
             return empty_or_missing(
-                _request,
                 missing=lambda: (
                     None if Builds.objects.filter(pk=build_id).exists() else "build"
                 ),
                 missing_message=ClientStrings.BUILD_DETAILS_NOT_FOUND,
-                empty_message=ClientStrings.BUILD_ISSUES_NOT_FOUND,
                 empty=[],
             )
 

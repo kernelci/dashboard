@@ -31,12 +31,10 @@ class TestIssuesView(APIView):
 
         if len(test_issues) == 0:
             return empty_or_missing(
-                _request,
                 missing=lambda: (
                     None if Tests.objects.filter(pk=test_id).exists() else "test"
                 ),
                 missing_message=ClientStrings.TEST_NOT_FOUND,
-                empty_message=ClientStrings.TEST_ISSUES_NOT_FOUND,
                 empty=[],
             )
 

@@ -11,7 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from kernelCI_app.constants.localization import ClientStrings
-from kernelCI_app.helpers.errorHandling import hardware_absence_response
+from kernelCI_app.helpers.errorHandling import hardware_missing
 from kernelCI_app.helpers.hardwareDetails import (
     assign_default_record_values,
     decide_if_is_full_record_filtered_out,
@@ -152,9 +152,7 @@ class HardwareDetailsBoots(APIView):
         )
 
         if len(trees) == 0:
-            absence = hardware_absence_response(
-                request, hardware_id, ClientStrings.HARDWARE_NO_COMMITS
-            )
+            absence = hardware_missing(hardware_id)
             if absence is not None:
                 return absence
             return Response({"boots": []})
@@ -176,9 +174,7 @@ class HardwareDetailsBoots(APIView):
         )
 
         if len(records) == 0:
-            absence = hardware_absence_response(
-                request, hardware_id, ClientStrings.HARDWARE_BOOTS_NOT_FOUND
-            )
+            absence = hardware_missing(hardware_id)
             if absence is not None:
                 return absence
             return Response({"boots": []})

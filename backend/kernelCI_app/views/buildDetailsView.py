@@ -24,7 +24,6 @@ class BuildDetails(APIView):
 
         if not records:
             return missing_resource(
-                _request,
                 {"error": ClientStrings.BUILD_DETAILS_NOT_FOUND},
                 resource="build",
             )

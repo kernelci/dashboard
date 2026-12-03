@@ -16,6 +16,12 @@ class TestTreeDetailsCompareView(SimpleTestCase):
         self.tests_view = TreeDetailsTestsCompare()
         self.hash_a = "aaa111"
         self.hash_b = "bbb222"
+        self.not_found = patch(
+            "kernelCI_app.helpers.errorHandling.get_tree_not_found",
+            return_value=None,
+        )
+        self.not_found.start()
+        self.addCleanup(self.not_found.stop)
 
     def _diff_row(
         self,

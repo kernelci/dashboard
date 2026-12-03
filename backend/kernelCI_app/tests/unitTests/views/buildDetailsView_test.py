@@ -37,7 +37,8 @@ class TestBuildDetails(SimpleTestCase):
         request = self.factory.get(self.url)
         response = self.view.get(request, build_id=self.build_id)
 
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.data["resource"], "build")
         self.assertIn("error", response.data)
 
     @patch("kernelCI_app.views.buildDetailsView.get_build_details")

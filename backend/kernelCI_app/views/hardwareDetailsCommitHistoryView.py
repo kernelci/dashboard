@@ -13,7 +13,6 @@ from rest_framework.views import APIView
 from kernelCI_app.constants.localization import ClientStrings
 from kernelCI_app.helpers.errorHandling import (
     create_api_error_response,
-    hardware_absence_response,
     hardware_missing,
 )
 from kernelCI_app.helpers.logger import log_message
@@ -110,16 +109,12 @@ class HardwareDetailsCommitHistoryView(APIView):
         )
 
         if not commit_history_data:
-            absence = hardware_absence_response(
-                request,
-                hardware_id,
-                ClientStrings.HARDWARE_COMMIT_HISTORY_NOT_FOUND,
-            )
+            absence = hardware_missing(hardware_id)
             if absence is not None:
                 return absence
             return Response({"commit_history_table": {}})
 
-        missing = hardware_missing(request, hardware_id)
+        missing = hardware_missing(hardware_id)
         if missing is not None:
             return missing
 

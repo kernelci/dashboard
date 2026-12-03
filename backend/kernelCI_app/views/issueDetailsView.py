@@ -53,7 +53,6 @@ class IssueDetails(APIView):
             version_row = get_latest_issue_version(issue_id=path_params.issue_id)
             if version_row is None:
                 return missing_resource(
-                    _request,
                     {"error": ClientStrings.ISSUE_NOT_FOUND},
                     resource="issue",
                 )
@@ -65,7 +64,6 @@ class IssueDetails(APIView):
 
         if not issue_data:
             return missing_resource(
-                _request,
                 {"error": ClientStrings.ISSUE_NOT_FOUND},
                 resource=lambda: (
                     issue_absence(path_params.issue_id, query_params.version) or "issue"

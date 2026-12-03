@@ -47,7 +47,6 @@ class BaseTreeDetailsCompare(APIView):
             )
 
         missing = _missing_compare(
-            request,
             origin=params.origin,
             tree_name=tree_name,
             git_branch=git_branch,

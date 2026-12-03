@@ -54,7 +54,6 @@ class BaseTreeDetailsTests(APIView):
         except ValidationError as e:
             return Response(data=e.json(), status=HTTPStatus.INTERNAL_SERVER_ERROR)
         return _tree_history_response(
-            request,
             response,
             section="tests",
             origin=origin,
