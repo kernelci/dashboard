@@ -106,6 +106,14 @@ class TestMissingResourceContract(SimpleTestCase):
             '; rel="successor-version"',
         )
 
+    def test_successor_link_keeps_the_path_encoded(self):
+        response = self.client.get("/api/%0d%0aX-Injected:%20a/")
+
+        self.assertEqual(
+            response["Link"],
+            '</api/v2/%0D%0AX-Injected:%20a/>; rel="successor-version"',
+        )
+
 
 def _missing_hash_b(**kwargs):
     from kernelCI_app.typeModels.treeDetails import TreeNotFoundResponse
