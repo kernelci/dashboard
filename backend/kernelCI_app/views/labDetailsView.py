@@ -11,7 +11,6 @@ from kernelCI_app.constants.localization import ClientStrings
 from kernelCI_app.helpers.errorHandling import (
     create_api_error_response,
     missing_resource,
-    version_at_least,
 )
 from kernelCI_app.helpers.lab_details import (
     build_lab_attention_response,
@@ -38,14 +37,9 @@ from kernelCI_app.typeModels.labDetails import (
 )
 
 
-def _finish_lab(request, lab_name: str, result, *, empty: bool) -> Response:
-    if (
-        empty
-        and version_at_least(request)
-        and not Labs.objects.filter(name=lab_name).exists()
-    ):
+def _finish_lab(lab_name: str, result, *, empty: bool) -> Response:
+    if empty and not Labs.objects.filter(name=lab_name).exists():
         return missing_resource(
-            request,
             {"error": ClientStrings.LAB_NOT_FOUND},
             resource="lab",
         )
@@ -100,7 +94,6 @@ class LabDetailsView(APIView):
                 status_code=HTTPStatus.INTERNAL_SERVER_ERROR,
             )
         return _finish_lab(
-            request,
             lab_name,
             result,
             empty=not build_rows
@@ -128,7 +121,7 @@ class LabDetailsBuildsView(APIView):
             tree_filters=tree_filters,
         )
         result = build_lab_build_rows(build_rows)
-        return _finish_lab(request, lab_name, result, empty=not build_rows)
+        return _finish_lab(lab_name, result, empty=not build_rows)
 
 
 class LabDetailsBootsView(APIView):
@@ -151,7 +144,7 @@ class LabDetailsBootsView(APIView):
             only_boots=True,
         )
         result = build_lab_boot_rows(test_rows)
-        return _finish_lab(request, lab_name, result, empty=not test_rows)
+        return _finish_lab(lab_name, result, empty=not test_rows)
 
 
 class LabDetailsTestsView(APIView):
@@ -173,7 +166,7 @@ class LabDetailsTestsView(APIView):
             tree_filters=tree_filters,
         )
         result = build_lab_test_rows(test_rows, lab_name=lab_name)
-        return _finish_lab(request, lab_name, result, empty=not test_rows)
+        return _finish_lab(lab_name, result, empty=not test_rows)
 
 
 class LabDetailsAttentionView(APIView):
@@ -193,4 +186,4 @@ class LabDetailsAttentionView(APIView):
             interval_in_days=params.interval_in_days,
         )
         result = build_lab_attention_response(rows)
-        return _finish_lab(request, lab_name, result, empty=not rows)
+        return _finish_lab(lab_name, result, empty=not rows)

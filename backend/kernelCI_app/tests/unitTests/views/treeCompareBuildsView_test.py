@@ -59,6 +59,12 @@ class TestTreeCompareBuildsView(SimpleTestCase):
         self.factory = APIRequestFactory()
         self.view = TreeCompareBuildsView.as_view()
         self.url = "/api/tree/linux/master/compare/builds"
+        self.not_found = patch(
+            "kernelCI_app.helpers.errorHandling.get_tree_not_found",
+            return_value=None,
+        )
+        self.not_found.start()
+        self.addCleanup(self.not_found.stop)
 
     @patch("kernelCI_app.views.treeCompareBuildsView.get_tree_compare_builds_diff")
     def test_get_returns_builds_payload(self, mock_builds):

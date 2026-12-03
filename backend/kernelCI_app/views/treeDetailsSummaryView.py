@@ -12,14 +12,9 @@ from kernelCI_app.constants.general import (
     DEFAULT_ORIGIN,
     MAESTRO_DUMMY_BUILD_PREFIX,
 )
-from kernelCI_app.constants.localization import ClientStrings
 from kernelCI_app.helpers.commonDetails import PossibleTabs
 from kernelCI_app.helpers.discordWebhook import send_discord_notification
-from kernelCI_app.helpers.errorHandling import (
-    create_api_error_response,
-    missing_tree,
-    version_at_least,
-)
+from kernelCI_app.helpers.errorHandling import missing_tree
 from kernelCI_app.helpers.filters import FilterParams
 from kernelCI_app.helpers.hardwareDetails import generate_test_summary_typed
 from kernelCI_app.helpers.logger import create_endpoint_notification, out
@@ -69,7 +64,6 @@ from kernelCI_app.typeModels.issues import IssueDict
 from kernelCI_app.typeModels.treeDetails import (
     DirectTreeQueryParameters,
     SummaryResponse,
-    SummaryResponseOrError,
     TreeCommon,
     TreeQueryParameters,
 )
@@ -310,7 +304,6 @@ class BaseTreeDetailsSummary(APIView):
 
         if not builds_rows and not rollup_rows:
             missing = missing_tree(
-                request,
                 origin=origin_param,
                 tree_name=tree_name,
                 git_branch=git_branch_param,
@@ -319,11 +312,6 @@ class BaseTreeDetailsSummary(APIView):
             )
             if missing is not None:
                 return missing
-            if not version_at_least(request):
-                return create_api_error_response(
-                    error_message=ClientStrings.TREE_NO_RESULTS,
-                    status_code=HTTPStatus.OK,
-                )
 
         if not builds_rows and rollup_rows:
             notification = create_endpoint_notification(
@@ -331,11 +319,6 @@ class BaseTreeDetailsSummary(APIView):
                 request=request,
             )
             send_discord_notification(content=notification)
-            if not version_at_least(request):
-                return create_api_error_response(
-                    error_message=ClientStrings.TREE_BUILDS_NO_RESULTS,
-                    status_code=HTTPStatus.OK,
-                )
 
         self._sanitize_builds_rows(builds_rows or [])
 
@@ -445,7 +428,7 @@ class BaseTreeDetailsSummary(APIView):
 
 class TreeDetailsSummaryDirect(BaseTreeDetailsSummary):
     @extend_schema(
-        responses=SummaryResponseOrError,
+        responses=SummaryResponse,
         parameters=[
             COMMIT_HASH_PATH_PARAM,
             TREE_NAME_PATH_PARAM,
@@ -471,7 +454,7 @@ class TreeDetailsSummaryDirect(BaseTreeDetailsSummary):
 
 class TreeDetailsSummary(BaseTreeDetailsSummary):
     @extend_schema(
-        responses=SummaryResponseOrError,
+        responses=SummaryResponse,
         parameters=[COMMIT_HASH_PATH_PARAM, TreeQueryParameters],
         methods=["GET"],
     )

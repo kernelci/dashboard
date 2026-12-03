@@ -13,7 +13,6 @@ from kernelCI_app.constants.localization import ClientStrings
 from kernelCI_app.helpers.errorHandling import (
     missing_resource,
     missing_tree,
-    version_at_least,
 )
 from kernelCI_app.queries.tree import get_latest_tree
 from kernelCI_app.typeModels.commonOpenApiParameters import (
@@ -24,7 +23,6 @@ from kernelCI_app.typeModels.treeDetails import (
     TreeLatestPathParameters,
     TreeLatestQueryParameters,
     TreeLatestResponse,
-    TreeLatestResponseOrError,
 )
 
 
@@ -32,7 +30,7 @@ class TreeLatest(APIView):
     has_missing_resource = True
 
     @extend_schema(
-        responses=TreeLatestResponseOrError,
+        responses=TreeLatestResponse,
         parameters=[
             TREE_NAME_PATH_PARAM,
             GIT_BRANCH_PATH_PARAM,
@@ -65,7 +63,6 @@ class TreeLatest(APIView):
 
         if tree_data is None:
             missing = missing_tree(
-                request,
                 origin=origin,
                 tree_name=parsed_params.tree_name,
                 git_branch=parsed_params.git_branch,
@@ -83,7 +80,6 @@ class TreeLatest(APIView):
             params.update(query_params.model_dump())
 
             return missing_resource(
-                request,
                 {"error": tree_not_found_error_message, "params": params},
                 resource="tree",
             )
@@ -92,10 +88,8 @@ class TreeLatest(APIView):
         # keep compatibility with the full treeDetails endpoint in case someone
         # expects this format. It should be removed when we drop the support for the old format.
         # TODO: remove this field from the response.
-        version = getattr(request, "version", None)
-        prefix = f"{version}:" if version_at_least(request) else ""
         old_base_url = reverse(
-            f"{prefix}treeDetailsView",
+            "treeDetailsView",
             kwargs={"commit_hash": tree_data["git_commit_hash"]},
         )
         old_query_params = {
@@ -111,7 +105,7 @@ class TreeLatest(APIView):
         # You can see more here: https://github.com/django/django/pull/18848
         # and here: https://code.djangoproject.com/ticket/25582#no1
         base_url = reverse(
-            f"{prefix}treeDetailsDirectView",
+            "treeDetailsDirectView",
             kwargs={
                 "tree_name": tree_data["tree_name"],
                 "git_branch": tree_data["git_repository_branch"],

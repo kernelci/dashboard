@@ -11,8 +11,7 @@ from kernelCI_app.constants.localization import ClientStrings
 from kernelCI_app.helpers.discordWebhook import send_discord_notification
 from kernelCI_app.helpers.errorHandling import (
     create_api_error_response,
-    missing_tree_current,
-    version_at_least,
+    missing_tree,
 )
 from kernelCI_app.helpers.filters import (
     FilterParams,
@@ -61,11 +60,9 @@ class BaseTreeDetailsBuilds(APIView):
                 message="Found checkout without builds", request=request
             )
             send_discord_notification(content=notification)
-            if version_at_least(request):
-                return Response({"builds": []})
+            return Response({"builds": []})
         elif error == ClientStrings.TREE_NO_RESULTS:
-            missing = missing_tree_current(
-                request,
+            missing = missing_tree(
                 origin=origin,
                 tree_name=tree_name,
                 git_branch=git_branch,
@@ -74,8 +71,7 @@ class BaseTreeDetailsBuilds(APIView):
             )
             if missing is not None:
                 return missing
-            if version_at_least(request):
-                return Response({"builds": []})
+            return Response({"builds": []})
         return Response(response)
 
 

@@ -22,11 +22,6 @@ from kernelCI_app.views.healthView import health
 
 urlpatterns = [
     path("admin/", admin.site.urls),
-    # v2 before the unprefixed include so a future catch-all cannot swallow it.
-    path(
-        "api/v2/",
-        include(("kernelCI_app.urls", "kernelCI_app"), namespace="v2"),
-    ),
     path("api/", include("kernelCI_app.urls")),
     path("health/", health, name="health"),
 ]

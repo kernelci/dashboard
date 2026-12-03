@@ -11,7 +11,7 @@ from kernelCI_app.constants.localization import ClientStrings
 from kernelCI_app.helpers.errorHandling import (
     create_api_error_response,
     missing_resource,
-    missing_tree_current,
+    missing_tree,
 )
 from kernelCI_app.helpers.trees import sanitize_tree
 from kernelCI_app.management.commands.helpers.summary import (
@@ -84,8 +84,7 @@ class TreeReport(APIView):
             tree_name=params.tree_name or None,
         )
         if not records:
-            missing = missing_tree_current(
-                request,
+            missing = missing_tree(
                 origin=origin,
                 tree_name=params.tree_name,
                 git_branch=git_branch,
@@ -95,7 +94,6 @@ class TreeReport(APIView):
             if missing is not None:
                 return missing
             return missing_resource(
-                request,
                 {"error": ClientStrings.TREE_NOT_FOUND_IN_INTERVAL},
                 resource="checkout",
             )

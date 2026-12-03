@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 from kernelCI_app.constants.general import DEFAULT_ORIGIN
 from kernelCI_app.helpers.errorHandling import (
     create_api_error_response,
-    missing_tree_current,
+    missing_tree,
 )
 from kernelCI_app.helpers.treeCompare import (
     _HashAccumulator,
@@ -35,10 +35,9 @@ from kernelCI_app.typeModels.treeCompare import (
 )
 
 
-def _missing_compare(request, *, origin, tree_name, git_branch, hash_a, hash_b):
+def _missing_compare(*, origin, tree_name, git_branch, hash_a, hash_b):
     for commit_hash, which in ((hash_a, "hash_a"), (hash_b, "hash_b")):
-        missing = missing_tree_current(
-            request,
+        missing = missing_tree(
             origin=origin,
             tree_name=tree_name,
             git_branch=git_branch,
@@ -101,7 +100,6 @@ class TreeCompareView(APIView):
             )
 
         missing = _missing_compare(
-            request,
             origin=query_params.origin,
             tree_name=tree_name,
             git_branch=git_branch,

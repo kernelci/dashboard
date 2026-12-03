@@ -13,11 +13,9 @@ from kernelCI_app.constants.general import (
     UNCATEGORIZED_STRING,
     UNKNOWN_STRING,
 )
-from kernelCI_app.constants.localization import ClientStrings
 from kernelCI_app.helpers.errorHandling import (
     create_api_error_response,
-    missing_tree_current,
-    version_at_least,
+    missing_tree,
 )
 from kernelCI_app.helpers.filters import (
     FilterParams,
@@ -55,7 +53,6 @@ from kernelCI_app.utils import is_boot
 
 
 def _empty_commit_history(
-    request,
     *,
     origin,
     tree_name,
@@ -65,8 +62,7 @@ def _empty_commit_history(
 ) -> Response:
     has_identity = commit_hash is not None or any((git_url, tree_name, git_branch))
     if has_identity:
-        missing = missing_tree_current(
-            request,
+        missing = missing_tree(
             origin=origin,
             tree_name=tree_name,
             git_branch=git_branch,
@@ -75,11 +71,6 @@ def _empty_commit_history(
         )
         if missing is not None:
             return missing
-    if not version_at_least(request):
-        return create_api_error_response(
-            error_message=ClientStrings.TREE_COMMITS_HISTORY_NOT_FOUND,
-            status_code=HTTPStatus.OK,
-        )
     return Response(TreeCommitsResponse([]).model_dump(by_alias=True))
 
 
@@ -505,7 +496,6 @@ class BaseTreeCommitsHistory(APIView):
 
         if not rows:
             return _empty_commit_history(
-                request,
                 origin=params.origin,
                 tree_name=tree_name,
                 git_branch=params.git_branch or git_branch,

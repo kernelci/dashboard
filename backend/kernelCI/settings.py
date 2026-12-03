@@ -89,7 +89,6 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "kernelCI_app.middleware.LogServerErrorMiddleware",
-    "kernelCI_app.middleware.apiDeprecationMiddleware.ApiDeprecationMiddleware",
     "kernelCI_app.middleware.BackendRequestMetricsMiddleware",
     "kernelCI_app.middleware.backendRequestMetricsMiddleware.PrometheusAfterMiddleware",
 ]
@@ -117,9 +116,6 @@ WSGI_APPLICATION = "kernelCI.wsgi.application"
 REST_FRAMEWORK = {
     # YOUR SETTINGS
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
-    "DEFAULT_VERSIONING_CLASS": "rest_framework.versioning.NamespaceVersioning",
-    "DEFAULT_VERSION": "v1",
-    "ALLOWED_VERSIONS": ["v1", "v2"],
 }
 
 SPECTACULAR_SETTINGS = {
@@ -129,7 +125,7 @@ SPECTACULAR_SETTINGS = {
     "OAS_VERSION": "3.1.0",
     "POSTPROCESSING_HOOKS": [
         "drf_spectacular.hooks.postprocess_schema_enums",
-        "kernelCI_app.schema.versioned_contract",
+        "kernelCI_app.schema.missing_resource_contract",
     ],
 }
 

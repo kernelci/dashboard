@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { trackVisibleTime } from './visibleTime';
 
-const BEACON_URL = 'http://localhost:8000/api/v2/analytics/visible/';
+const BEACON_URL = 'http://localhost:8000/api/analytics/visible/';
 const TWENTY_SECONDS_MS = 20_000;
 const TWENTY_FIVE_SECONDS_MS = 25_000;
 const THIRTY_SECONDS_HIDDEN_MS = 50_000;

@@ -4,7 +4,6 @@ from unittest.mock import patch
 from django.test.testcases import SimpleTestCase
 from rest_framework.test import APIRequestFactory
 
-from kernelCI_app.constants.localization import ClientStrings
 from kernelCI_app.views.labView import LabView
 
 
@@ -83,7 +82,7 @@ class TestLabView(SimpleTestCase):
         response = self.view.get(request)
 
         self.assertEqual(response.status_code, HTTPStatus.OK)
-        self.assertEqual(response.data, {"error": ClientStrings.NO_LABS_FOUND})
+        self.assertEqual(response.data, {"labs": []})
         mock_get_lab_listing_data.assert_called_once_with(interval_in_days=7)
 
     @patch("kernelCI_app.views.labView.get_lab_listing_data")

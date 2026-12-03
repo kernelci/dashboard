@@ -55,14 +55,12 @@ class TestHardwareDetailsSummarySkipTwinQuery(SimpleTestCase):
             ("1", "next", "https://git.kernel.org", "master", "def456", "maestro"),
         ]
 
-    def _post(self, body, *, in_registry=False, version=None):
+    def _post(self, body, *, in_registry=False):
         request = self.factory.post(
             "/hardware/test_hardware/summary",
             data=json.dumps(body),
             content_type="application/json",
         )
-        if version is not None:
-            request.version = version
         with (
             patch(REGISTRY_PATCH, return_value=in_registry),
             patch(
@@ -136,22 +134,7 @@ class TestHardwareDetailsSummarySkipTwinQuery(SimpleTestCase):
         self.assertEqual(response.status_code, HTTPStatus.OK)
         self.assertTrue(response.data["common"]["in_registry"])
 
-    def test_empty_heads_keeps_legacy_error(self):
-        with (
-            patch(HEADS_PATCH, return_value=[]),
-            patch(QUERY_PATCH) as mock_query,
-            patch(
-                "kernelCI_app.helpers.errorHandling.hardware_retained"
-            ) as mock_retained,
-        ):
-            response = self._post(self._body())
-
-        self.assertEqual(response.status_code, HTTPStatus.OK)
-        self.assertEqual(response.data, {"error": ClientStrings.HARDWARE_NO_COMMITS})
-        mock_query.assert_not_called()
-        mock_retained.assert_not_called()
-
-    def test_v2_unknown_hardware_is_404(self):
+    def test_unknown_hardware_is_404(self):
         with (
             patch(HEADS_PATCH, return_value=[]),
             patch(QUERY_PATCH) as mock_query,
@@ -160,14 +143,14 @@ class TestHardwareDetailsSummarySkipTwinQuery(SimpleTestCase):
                 return_value=False,
             ),
         ):
-            response = self._post(self._body(), version="v2")
+            response = self._post(self._body())
 
         self.assertEqual(response.status_code, HTTPStatus.NOT_FOUND)
         self.assertEqual(response.data["resource"], "hardware")
         self.assertEqual(response.data["error"], ClientStrings.HARDWARE_NOT_FOUND)
         mock_query.assert_not_called()
 
-    def test_v2_empty_head_summary_keeps_selected_counts(self):
+    def test_empty_head_summary_keeps_selected_counts(self):
         with (
             patch(HEADS_PATCH, return_value=self.heads),
             patch(QUERY_PATCH) as mock_query,
@@ -177,28 +160,14 @@ class TestHardwareDetailsSummarySkipTwinQuery(SimpleTestCase):
             ),
         ):
             mock_query.side_effect = [[SUMMARY_ROW], []]
-            response = self._post(
-                self._body(selectedCommits={"0": "deadbeef"}),
-                version="v2",
-            )
+            response = self._post(self._body(selectedCommits={"0": "deadbeef"}))
 
         self.assertEqual(response.status_code, HTTPStatus.OK)
         self.assertEqual(response.data["summary"]["builds"]["status"]["PASS"], 1)
         self.assertEqual(response.data["common"]["trees"], [])
         self.assertEqual(mock_query.call_count, 2)
 
-    def test_legacy_empty_head_summary_stays_error(self):
-        with (
-            patch(HEADS_PATCH, return_value=self.heads),
-            patch(QUERY_PATCH) as mock_query,
-        ):
-            mock_query.side_effect = [[SUMMARY_ROW], []]
-            response = self._post(self._body(selectedCommits={"0": "deadbeef"}))
-
-        self.assertEqual(response.status_code, HTTPStatus.OK)
-        self.assertEqual(response.data, {"error": ClientStrings.HARDWARE_NOT_FOUND})
-
-    def test_v2_known_hardware_with_no_heads_is_empty_summary(self):
+    def test_known_hardware_with_no_heads_is_empty_summary(self):
         with (
             patch(HEADS_PATCH, return_value=[]),
             patch(QUERY_PATCH) as mock_query,
@@ -207,7 +176,7 @@ class TestHardwareDetailsSummarySkipTwinQuery(SimpleTestCase):
                 return_value=True,
             ),
         ):
-            response = self._post(self._body(), version="v2")
+            response = self._post(self._body())
 
         self.assertEqual(response.status_code, HTTPStatus.OK)
         self.assertNotIn("error", response.data)

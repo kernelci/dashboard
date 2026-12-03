@@ -14,20 +14,6 @@ export class ApiError extends Error {
   }
 }
 
-const versionedApiPath = /^\/api\/v\d+(?:\/|$)/;
-
-http.interceptors.request.use(config => {
-  const url = config.url;
-  if (
-    typeof url === 'string' &&
-    url.startsWith('/api/') &&
-    !versionedApiPath.test(url)
-  ) {
-    config.url = `/api/v2/${url.slice('/api/'.length)}`;
-  }
-  return config;
-});
-
 http.interceptors.response.use(
   response => response,
   error => {

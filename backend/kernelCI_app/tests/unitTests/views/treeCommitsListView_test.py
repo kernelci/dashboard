@@ -42,7 +42,11 @@ class TestTreeCommitsListView(SimpleTestCase):
         self.assertEqual(response.data[0]["git_commit_tags"], ["v6.12-rc1"])
 
     @patch("kernelCI_app.views.treeCommitsListView.get_tree_commits")
-    def test_tree_commits_list_view_empty(self, mock_get_commits):
+    @patch(
+        "kernelCI_app.helpers.errorHandling.get_tree_not_found",
+        return_value=None,
+    )
+    def test_tree_commits_list_view_empty(self, _not_found, mock_get_commits):
         mock_get_commits.return_value = []
 
         request = self.factory.get(
@@ -59,7 +63,7 @@ class TestTreeCommitsListView(SimpleTestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        assert "error" in response.data
+        self.assertEqual(response.data, [])
 
     @patch("kernelCI_app.views.treeCommitsListView.get_tree_commits")
     def test_tree_commits_list_view_with_git_url(self, mock_get_commits):

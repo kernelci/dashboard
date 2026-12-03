@@ -59,41 +59,7 @@ describe.each(['get', 'post'] as const)('RequestData.%s', method => {
   });
 });
 
-describe('v2 contract', () => {
-  it('sends unversioned api calls to v2', async () => {
-    let seen = '';
-    await RequestData.get('/api/tree/', {
-      adapter: async config => {
-        seen = config.url ?? '';
-        return {
-          data: [],
-          status: 200,
-          statusText: 'OK',
-          headers: {},
-          config,
-        };
-      },
-    });
-    expect(seen).toBe('/api/v2/tree/');
-  });
-
-  it('leaves a later api version alone', async () => {
-    let seen = '';
-    await RequestData.get('/api/v3/tree/', {
-      adapter: async config => {
-        seen = config.url ?? '';
-        return {
-          data: [],
-          status: 200,
-          statusText: 'OK',
-          headers: {},
-          config,
-        };
-      },
-    });
-    expect(seen).toBe('/api/v3/tree/');
-  });
-
+describe('missing resource', () => {
   const notFound = (data: unknown): AxiosRequestConfig => ({
     adapter: async (config): Promise<never> => {
       throw new AxiosError(

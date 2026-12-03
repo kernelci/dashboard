@@ -1,5 +1,3 @@
-from kernelCI_app.helpers.errorHandling import NOT_FOUND_SINCE, version_number
-
 _MISSING = {
     "type": "object",
     "properties": {
@@ -36,17 +34,8 @@ def _not_found_paths(generator) -> set[str]:
     return paths
 
 
-def versioned_contract(result, generator, request, public):
-    version = getattr(generator, "api_version", None)
-    if request is not None and getattr(request, "version", None):
-        version = request.version
-
-    number = version_number(version)
-    not_found_paths = (
-        _not_found_paths(generator)
-        if number is not None and number >= NOT_FOUND_SINCE
-        else set()
-    )
+def missing_resource_contract(result, generator, request, public):
+    not_found_paths = _not_found_paths(generator)
     missing = None
     if not_found_paths:
         schemas = result.setdefault("components", {}).setdefault("schemas", {})
@@ -60,41 +49,12 @@ def versioned_contract(result, generator, request, public):
             },
         }
 
-    success_schema = {
-        "#/components/schemas/TreeLatestResponseOrError": (
-            "#/components/schemas/TreeLatestResponse"
-        ),
-        "#/components/schemas/SummaryResponseOrError": (
-            "#/components/schemas/SummaryResponse"
-        ),
-        "#/components/schemas/TreeDetailsFullResponseOrError": (
-            "#/components/schemas/TreeDetailsFullResponse"
-        ),
-    }
-
     for path, path_item in result.get("paths", {}).items():
         if not isinstance(path_item, dict):
             continue
         for method, operation in path_item.items():
             if not isinstance(operation, dict) or method.startswith("x-"):
                 continue
-            if number is not None and number < NOT_FOUND_SINCE:
-                operation["deprecated"] = True
-            elif path in not_found_paths:
+            if path in not_found_paths:
                 operation.setdefault("responses", {})["404"] = missing
-            if number is not None and number >= NOT_FOUND_SINCE:
-                _use_success_schema(operation, success_schema)
     return result
-
-
-def _use_success_schema(operation, success_schema):
-    schema = (
-        operation.get("responses", {})
-        .get("200", {})
-        .get("content", {})
-        .get("application/json", {})
-        .get("schema", {})
-    )
-    ref = schema.get("$ref")
-    if ref in success_schema:
-        schema["$ref"] = success_schema[ref]
