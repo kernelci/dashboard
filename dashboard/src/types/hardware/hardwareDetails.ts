@@ -77,7 +77,7 @@ export interface THardwareDetailsFilter
   status?: string[];
 }
 
-export const zTreeCommits = z.record(z.string()).default({});
+export const zTreeCommits = z.record(z.string(), z.string()).default({});
 export type TTreeCommits = z.infer<typeof zTreeCommits>;
 
 export type CommitHead = {

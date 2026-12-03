@@ -6,6 +6,8 @@ import type { JSX } from 'react';
 
 import { useTreeLatest } from '@/api/tree';
 
+import { treeDetailsDefaultValues } from '@/routes/_main/tree/$treeId/route';
+import { DEFAULT_LISTING_INTERVAL_IN_DAYS } from '@/utils/constants/general';
 import QuerySwitcher from '@/components/QuerySwitcher/QuerySwitcher';
 import { TreeQueryError } from '@/pages/TreeDetails/TreeQueryError';
 
@@ -44,8 +46,11 @@ export const TreeLatest = ({
         hash: data.git_commit_hash,
       },
       search: s => ({
+        ...treeDetailsDefaultValues,
         ...s,
-        origin: origin,
+        intervalInDays: s.intervalInDays ?? DEFAULT_LISTING_INTERVAL_IN_DAYS,
+        treeSearch: s.treeSearch ?? '',
+        origin,
       }),
     });
   }

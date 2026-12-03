@@ -6,6 +6,7 @@ import { FormattedMessage } from 'react-intl';
 
 import { Button } from '@/components/ui/button';
 
+import { DEFAULT_LISTING_INTERVAL_IN_DAYS } from '@/utils/constants/general';
 import { formatCompareRange } from '@/utils/treeCompareDiff';
 
 interface TreeCompareLinkProps {
@@ -29,6 +30,8 @@ export function TreeCompareLink({
         search={{
           range: formatCompareRange({ base: '', compare: hash }),
           origin,
+          intervalInDays: DEFAULT_LISTING_INTERVAL_IN_DAYS,
+          treeSearch: '',
         }}
         state={s => s}
       >
