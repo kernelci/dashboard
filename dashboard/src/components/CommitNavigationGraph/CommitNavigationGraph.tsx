@@ -168,7 +168,13 @@ const CommitNavigationGraph = ({
       }
       const selected = treeId ? commits.indexOf(treeId) : -1;
       const [start, end] = current;
-      if (selected >= start && selected < end) {
+      const width = Math.min(NUM_SELECTED_COMMITS, commits.length);
+      if (
+        selected >= start &&
+        selected < end &&
+        end <= commits.length &&
+        end - start === width
+      ) {
         return current;
       }
       const head = headCommitHash ? commits.indexOf(headCommitHash) : -1;
