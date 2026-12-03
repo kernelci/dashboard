@@ -17,7 +17,7 @@ from kernelCI_app.constants.hardwareDetails import make_tree_key
 from kernelCI_app.constants.localization import ClientStrings
 from kernelCI_app.helpers.errorHandling import (
     create_api_error_response,
-    hardware_absence_response,
+    hardware_missing,
 )
 from kernelCI_app.helpers.filters import (
     FilterParams,
@@ -548,9 +548,7 @@ class HardwareDetailsSummary(APIView):
             )
 
             if not tree_heads:
-                absence = hardware_absence_response(
-                    request, hardware_id, ClientStrings.HARDWARE_NO_COMMITS
-                )
+                absence = hardware_missing(hardware_id)
                 if absence is not None:
                     return absence
                 summary = []
@@ -613,9 +611,7 @@ class HardwareDetailsSummary(APIView):
                     )
 
                 if not unfiltered_summary:
-                    absence = hardware_absence_response(
-                        request, hardware_id, ClientStrings.HARDWARE_NOT_FOUND
-                    )
+                    absence = hardware_missing(hardware_id)
                     if absence is not None:
                         return absence
                     unfiltered_summary = []

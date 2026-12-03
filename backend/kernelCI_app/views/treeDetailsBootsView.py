@@ -10,8 +10,7 @@ from rest_framework.views import APIView
 from kernelCI_app.constants.localization import ClientStrings
 from kernelCI_app.helpers.errorHandling import (
     create_api_error_response,
-    missing_tree_current,
-    version_at_least,
+    missing_tree,
 )
 from kernelCI_app.helpers.filters import (
     FilterParams,
@@ -32,7 +31,6 @@ from kernelCI_app.typeModels.treeDetails import (
 
 
 def _tree_history_response(
-    request,
     response: dict,
     *,
     section: str,
@@ -43,8 +41,7 @@ def _tree_history_response(
     commit_hash: str,
 ) -> Response:
     if response.get("error") == ClientStrings.TREE_NO_RESULTS:
-        missing = missing_tree_current(
-            request,
+        missing = missing_tree(
             origin=origin,
             tree_name=tree_name,
             git_branch=git_branch,
@@ -53,8 +50,7 @@ def _tree_history_response(
         )
         if missing is not None:
             return missing
-        if version_at_least(request):
-            return Response({section: []})
+        return Response({section: []})
     return Response(response)
 
 
@@ -85,7 +81,6 @@ class BaseTreeDetailsBoots(APIView):
         except ValidationError as e:
             return Response(data=e.json(), status=HTTPStatus.INTERNAL_SERVER_ERROR)
         return _tree_history_response(
-            request,
             response,
             section="boots",
             origin=origin,

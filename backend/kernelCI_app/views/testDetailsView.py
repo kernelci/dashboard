@@ -27,7 +27,6 @@ class TestDetails(APIView):
 
         if not response:
             return missing_resource(
-                _request,
                 {"error": ClientStrings.TEST_NOT_FOUND},
                 resource="test",
             )
