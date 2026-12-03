@@ -218,11 +218,15 @@ export const RepositoryDetails = ({
   url?: string;
 }): JSX.Element => {
   const { formatMessage } = useIntl();
-  const link = url ? (
+  if (!url) {
+    return <span>{name}</span>;
+  }
+
+  const link = (
     <a href={url} target="_blank" rel="noreferrer">
       {url}
     </a>
-  ) : undefined;
+  );
 
   return (
     <TouchDetails
