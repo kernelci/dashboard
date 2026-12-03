@@ -57,7 +57,8 @@ chmod +x ./migrate-app-db.sh
 ./migrate-app-db.sh
 
 # Copy notification history off sqlite when an existing deploy still has the file.
-poetry run ./manage.py import_notification_sqlite
+# Keep going when the copy fails. set -e would exit before the server starts.
+poetry run ./manage.py import_notification_sqlite || echo "ERROR: import_notification_sqlite failed" >&2
 
 # Add and start cronjobs in background and emit logs to container stdout.
 poetry run ./manage.py crontab add
