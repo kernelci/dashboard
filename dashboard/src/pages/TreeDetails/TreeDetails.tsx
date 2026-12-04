@@ -29,6 +29,7 @@ import {
 import { TableBody, TableCell, TableRow } from '@/components/ui/table';
 
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/Tooltip';
+import { TouchDetails } from '@/components/Tooltip/TouchDetails';
 
 import { GroupedTestStatus } from '@/components/Status/Status';
 
@@ -113,6 +114,7 @@ const TreeHeader = ({
   commitTags,
   origin,
 }: ITreeHeader): JSX.Element => {
+  const { formatMessage } = useIntl();
   const commitTagTooltip = useMemo(
     () => (
       <CommitTagTooltip
@@ -151,13 +153,21 @@ const TreeHeader = ({
           <TableCell>{origin ?? '-'}</TableCell>
           <TableCell>{commitTagTooltip}</TableCell>
           <TableCell>
-            <div>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span>{truncateUrl(gitUrl, defaultUrlLength)}</span>
-                </TooltipTrigger>
-                <TooltipContent>{gitUrl}</TooltipContent>
-              </Tooltip>
+            <div className="inline-flex items-center">
+              <TouchDetails
+                label={<span>{truncateUrl(gitUrl, defaultUrlLength)}</span>}
+                details={gitUrl || undefined}
+                buttonLabel={formatMessage({
+                  id: 'globalTable.showRepositoryUrl',
+                })}
+              >
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span>{truncateUrl(gitUrl, defaultUrlLength)}</span>
+                  </TooltipTrigger>
+                  <TooltipContent>{gitUrl}</TooltipContent>
+                </Tooltip>
+              </TouchDetails>
               {gitUrl && <CopyButton value={gitUrl} />}
             </div>
           </TableCell>

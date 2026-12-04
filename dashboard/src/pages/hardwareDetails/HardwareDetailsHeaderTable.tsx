@@ -31,6 +31,7 @@ import type {
   PreparedTrees,
 } from '@/types/hardware/hardwareDetails';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/Tooltip';
+import { RepositoryDetails } from '@/components/Tooltip/TouchDetails';
 import { PaginationInfo } from '@/components/Table/PaginationInfo';
 import { IndeterminateCheckbox } from '@/components/Checkbox/IndeterminateCheckbox';
 import { useDebounce } from '@/hooks/useDebounce';
@@ -219,10 +220,10 @@ const getColumns = (): ColumnDef<PreparedTrees>[] => {
         <TableHeader column={column} intlKey="globalTable.tree" />
       ),
       cell: ({ row }): JSX.Element => (
-        <Tooltip>
-          <TooltipTrigger>{row.getValue('tree_name')}</TooltipTrigger>
-          <TooltipContent>{row.original.git_repository_url}</TooltipContent>
-        </Tooltip>
+        <RepositoryDetails
+          name={row.getValue('tree_name')}
+          url={row.original.git_repository_url}
+        />
       ),
     },
     {

@@ -1,6 +1,8 @@
 import { useMemo, type JSX } from 'react';
+import { useIntl } from 'react-intl';
 
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/Tooltip';
+import { TouchDetails } from '@/components/Tooltip/TouchDetails';
 
 import { sanitizeTableValue } from '@/components/Table/tableUtils';
 
@@ -25,16 +27,23 @@ const TooltipHardware = ({
   }, [hardwares, shouldHaveTooltip]);
 
   const hardwareTrigger = sanitizeTableValue(hardwares?.[0], false);
+  const { formatMessage } = useIntl();
 
   if (!shouldHaveTooltip) {
     return <span>{hardwareTrigger}</span>;
   }
 
   return (
-    <Tooltip>
-      <TooltipTrigger>{hardwareTrigger}</TooltipTrigger>
-      <TooltipContent>{hardwaresTooltip}</TooltipContent>
-    </Tooltip>
+    <TouchDetails
+      label={<span>{hardwareTrigger}</span>}
+      details={hardwaresTooltip}
+      buttonLabel={formatMessage({ id: 'globalTable.showHardwareNames' })}
+    >
+      <Tooltip>
+        <TooltipTrigger>{hardwareTrigger}</TooltipTrigger>
+        <TooltipContent>{hardwaresTooltip}</TooltipContent>
+      </Tooltip>
+    </TouchDetails>
   );
 };
 

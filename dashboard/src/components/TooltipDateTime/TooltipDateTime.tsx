@@ -1,10 +1,11 @@
 import { format, formatDistanceToNow, isValid } from 'date-fns';
 
-import { FormattedMessage } from 'react-intl';
+import { FormattedMessage, useIntl } from 'react-intl';
 
 import type { JSX } from 'react';
 
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/Tooltip';
+import { TouchDetails } from '@/components/Tooltip/TouchDetails';
 import { getDateOffset } from '@/utils/utils';
 
 type TooltipDateTimeProps = {
@@ -19,6 +20,33 @@ type TooltipDateTimeProps = {
   message?: string;
 };
 
+const getTooltipDateTimeParts = ({
+  dateTime,
+  dateFormat,
+  timeFormat,
+}: Pick<TooltipDateTimeProps, 'dateTime' | 'dateFormat' | 'timeFormat'>): {
+  date: string;
+  time: string;
+  tz: string;
+  relative: string;
+} | null => {
+  const dateObj = typeof dateTime === 'string' ? new Date(dateTime) : dateTime;
+  if (!isValid(dateObj)) {
+    return null;
+  }
+
+  return {
+    date: dateFormat
+      ? format(dateObj, dateFormat)
+      : dateObj.toLocaleDateString(),
+    time: timeFormat
+      ? format(dateObj, timeFormat)
+      : dateObj.toLocaleTimeString(),
+    tz: getDateOffset(dateObj),
+    relative: formatDistanceToNow(dateObj),
+  };
+};
+
 const TooltipDateTime = ({
   dateTime,
   dateFormat,
@@ -30,46 +58,50 @@ const TooltipDateTime = ({
   showRelative = false,
   message,
 }: TooltipDateTimeProps): JSX.Element => {
-  const dateObj = typeof dateTime === 'string' ? new Date(dateTime) : dateTime;
-  if (!isValid(dateObj)) {
+  const { formatMessage } = useIntl();
+  const parts = getTooltipDateTimeParts({ dateTime, dateFormat, timeFormat });
+  if (!parts) {
     return <div>-</div>;
   }
 
-  const date = dateFormat
-    ? format(dateObj, dateFormat)
-    : dateObj.toLocaleDateString();
-  const time = timeFormat
-    ? format(dateObj, timeFormat)
-    : dateObj.toLocaleTimeString();
-  const tz = getDateOffset(dateObj);
+  const { date, time, tz, relative } = parts;
+  const label = showRelative ? (
+    <div className="text-start">
+      {message && <span className="pl-2">{message}</span>}
+      <FormattedMessage id="global.timeAgo" values={{ time: relative }} />
+    </div>
+  ) : (
+    <span className="text-center">
+      {date} {showLabelTime ? time : ''} {showLabelTZ ? tz : ''}
+    </span>
+  );
+  const details = (
+    <div className="text-center">
+      {date}
+      {lineBreak ? <br /> : ' '}
+      {time} {tz}
+    </div>
+  );
+  const tooltip = (
+    <Tooltip>
+      <TooltipTrigger asChild>{label}</TooltipTrigger>
+      {showTooltip && <TooltipContent>{details}</TooltipContent>}
+    </Tooltip>
+  );
+  const tooltipAddsDetail = showRelative || !showLabelTime || !showLabelTZ;
+
+  if (!showTooltip || !tooltipAddsDetail) {
+    return tooltip;
+  }
 
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        {showRelative ? (
-          <div className="text-start">
-            {message && <span className="pl-2">{message}</span>}
-            <FormattedMessage
-              id="global.timeAgo"
-              values={{ time: formatDistanceToNow(dateObj) }}
-            />
-          </div>
-        ) : (
-          <span className="text-center">
-            {date} {showLabelTime ? time : ''} {showLabelTZ ? tz : ''}
-          </span>
-        )}
-      </TooltipTrigger>
-      {showTooltip && (
-        <TooltipContent>
-          <div className="text-center">
-            {date}
-            {lineBreak ? <br /> : ' '}
-            {time} {tz}
-          </div>
-        </TooltipContent>
-      )}
-    </Tooltip>
+    <TouchDetails
+      label={label}
+      details={details}
+      buttonLabel={formatMessage({ id: 'globalTable.showDate' })}
+    >
+      {tooltip}
+    </TouchDetails>
   );
 };
 
