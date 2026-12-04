@@ -38,10 +38,10 @@ HARDWARE_NOT_FOUND = {
 }
 
 HARDWARE_WITHOUT_COMMIT_HEADS = copy.deepcopy(HARDWARE_NOT_FOUND)
-HARDWARE_WITHOUT_COMMIT_HEADS["id"] = "fsl,imx6q-sabrelite"
+HARDWARE_WITHOUT_COMMIT_HEADS["id"] = "arm,juno"
 
-SABRELITE_HARDWARE = copy.deepcopy(HARDWARE_WITHOUT_COMMIT_HEADS)
-SABRELITE_HARDWARE["body"].commitHeads = [
+JUNO_HARDWARE = copy.deepcopy(HARDWARE_WITHOUT_COMMIT_HEADS)
+JUNO_HARDWARE["body"].commitHeads = [
     CommitHead(
         treeName="android",
         repositoryUrl="https://android.googlesource.com/kernel/common",
@@ -66,10 +66,10 @@ SABRELITE_HARDWARE["body"].commitHeads = [
 @pytest.mark.parametrize(
     "base_hardware, status_code, has_error_body",
     [
-        (HARDWARE_NOT_FOUND, HTTPStatus.OK, True),
+        (HARDWARE_NOT_FOUND, HTTPStatus.NOT_FOUND, True),
         (INVALID_REQUEST_BODY, HTTPStatus.BAD_REQUEST, True),
-        (HARDWARE_WITHOUT_COMMIT_HEADS, HTTPStatus.OK, True),
-        (SABRELITE_HARDWARE, HTTPStatus.OK, False),
+        (HARDWARE_WITHOUT_COMMIT_HEADS, HTTPStatus.OK, False),
+        (JUNO_HARDWARE, HTTPStatus.OK, False),
     ],
 )
 def test_get_hardware_details_commit_history(
@@ -87,7 +87,7 @@ def test_get_hardware_details_commit_history(
     )
 
     if not has_error_body:
-        assert "commit_history_table" in content
+        assert bool(content["commit_history_table"]) == bool(body.commitHeads)
 
         for commit_data in content["commit_history_table"].values():
             assert_has_fields_in_response_content(
