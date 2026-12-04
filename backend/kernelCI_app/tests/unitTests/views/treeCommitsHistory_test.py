@@ -423,24 +423,30 @@ class TestTreeCommitsHistoryList(SimpleTestCase):
     @patch(
         "kernelCI_app.views.treeCommitsHistory.get_tree_commit_history_hashes_aggregated"
     )
-    def test_duration_filter_uses_aggregated_query(self, mock_aggregated):
+    def test_rollup_unsupported_filter_uses_aggregated_query(self, mock_aggregated):
         mock_aggregated.return_value = []
 
-        request = self.factory.get(
-            self.url,
-            {
-                "origin": "maestro",
-                "commit_hashes": "abc123",
-                "types": "tests",
-                "filter_test.duration_[gte]": "1",
-            },
-        )
+        for name, value in (
+            ("filter_test.duration_[gte]", "1"),
+            ("filter_test.hardware", "fsl,imx8mp-evk"),
+        ):
+            with self.subTest(filter=name):
+                mock_aggregated.reset_mock()
+                request = self.factory.get(
+                    self.url,
+                    {
+                        "origin": "maestro",
+                        "commit_hashes": "abc123",
+                        "types": "tests",
+                        name: value,
+                    },
+                )
 
-        response = self.view.get(request)
+                response = self.view.get(request)
 
-        self.assertEqual(response.status_code, 200)
-        self.mock_rollup.assert_not_called()
-        mock_aggregated.assert_called_once()
+                self.assertEqual(response.status_code, 200)
+                self.mock_rollup.assert_not_called()
+                mock_aggregated.assert_called_once()
 
     @patch(
         "kernelCI_app.views.treeCommitsHistory.get_tree_commit_history_hashes_aggregated"
