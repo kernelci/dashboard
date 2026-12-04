@@ -7,13 +7,16 @@ from rest_framework.views import APIView
 
 from kernelCI_app.constants.localization import ClientStrings
 from kernelCI_app.helpers.detailsIssues import sanitize_details_issues_rows
-from kernelCI_app.helpers.errorHandling import create_api_error_response
+from kernelCI_app.helpers.errorHandling import empty_or_missing
+from kernelCI_app.models import Builds
 from kernelCI_app.queries.issues import get_build_issues
 from kernelCI_app.typeModels.commonOpenApiParameters import BUILD_ID_PATH_PARAM
 from kernelCI_app.typeModels.detailsIssuesView import DetailsIssuesResponse
 
 
 class BuildIssuesView(APIView):
+    has_missing_resource = True
+
     @extend_schema(
         parameters=[BUILD_ID_PATH_PARAM],
         responses=DetailsIssuesResponse,
@@ -27,9 +30,12 @@ class BuildIssuesView(APIView):
         build_issues = sanitize_details_issues_rows(rows=records)
 
         if len(build_issues) == 0:
-            return create_api_error_response(
-                error_message=ClientStrings.BUILD_ISSUES_NOT_FOUND,
-                status_code=HTTPStatus.OK,
+            return empty_or_missing(
+                missing=lambda: (
+                    None if Builds.objects.filter(pk=build_id).exists() else "build"
+                ),
+                missing_message=ClientStrings.BUILD_DETAILS_NOT_FOUND,
+                empty=[],
             )
 
         try:

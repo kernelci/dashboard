@@ -4,7 +4,6 @@ from django.test.testcases import SimpleTestCase
 from pydantic import ValidationError
 from rest_framework.test import APIRequestFactory
 
-from kernelCI_app.constants.localization import ClientStrings
 from kernelCI_app.views.originsView import (
     TEST_ORIGINS,
     OriginsView,
@@ -75,8 +74,9 @@ class TestOriginsView(SimpleTestCase):
         request = self.factory.get(self.url)
         response = self.view.get(request)
 
-        self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.data, {"error": ClientStrings.NO_ORIGIN_FOUND})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["checkout_origins"], [])
+        self.assertEqual(response.data["test_origins"], TEST_ORIGINS)
 
     @patch("kernelCI_app.views.originsView.OriginsQueryParameters.model_validate")
     def test_get_origins_query_validation_error(self, mock_validate):

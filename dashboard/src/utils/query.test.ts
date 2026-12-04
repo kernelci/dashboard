@@ -48,6 +48,7 @@ describe('retryHandler', () => {
     expect(retryHandler()(0, createAxiosError(HttpStatusCode.NotFound))).toBe(
       false,
     );
+    expect(retryHandler()(0, new Error('404:Build not found'))).toBe(false);
   });
 
   it('defaults to DEFAULT_QUERY_RETRY_COUNT', () => {

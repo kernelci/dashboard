@@ -10,6 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from kernelCI_app.middleware.backendRequestMetricsMiddleware import get_metrics
+from kernelCI_app.queries.hardware import hardware_retained
 
 logger = logging.getLogger(__name__)
 
@@ -85,27 +86,7 @@ def _tree_pair_in_checkouts(pair: tuple[str, str]) -> bool:
 
 def _hardware_id_in_status(hardware_id: str) -> bool:
     try:
-        with connection.cursor() as cursor:
-            cursor.execute(
-                """
-                SELECT EXISTS (
-                    SELECT 1 FROM hardware_status WHERE platform = %s
-                )
-                """,
-                [hardware_id],
-            )
-            if cursor.fetchone()[0]:
-                return True
-            cursor.execute(
-                """
-                SELECT EXISTS (
-                    SELECT 1 FROM hardware_status
-                    WHERE compatibles @> ARRAY[%s]::text[]
-                )
-                """,
-                [hardware_id],
-            )
-            return bool(cursor.fetchone()[0])
+        return hardware_retained(hardware_id)
     except DatabaseError:
         logger.exception("visible time hardware lookup failed")
         return False

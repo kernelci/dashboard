@@ -1,6 +1,5 @@
 from http import HTTPStatus
 
-from kernelCI_app.constants.localization import ClientStrings
 from kernelCI_app.tests.utils.asserts import (
     assert_has_fields_in_response_content,
     assert_status_code_and_error_response,
@@ -25,7 +24,7 @@ def pytest_generate_tests(metafunc):
         (
             {"origin": "invalid", "interval_in_days": "7"},
             HTTPStatus.OK,
-            True,
+            False,
         ),
         (
             {"origin": "maestro", "interval_in_days": "-3"},
@@ -95,10 +94,7 @@ def test_tree_listing(
     )
 
     if not has_error_body:
-        if (
-            isinstance(content, dict)
-            and content.get("error") == ClientStrings.NO_TREES_FOUND
-        ):
+        if isinstance(content, list) and not content:
             return
         assert_has_fields_in_response_content(
             fields=tree_listing,

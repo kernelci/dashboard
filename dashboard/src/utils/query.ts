@@ -25,7 +25,7 @@ export const retryHandler = (
     if (
       splittedError &&
       splittedError.length > 1 &&
-      splittedError[0] === '200'
+      (splittedError[0] === '200' || splittedError[0] === '404')
     ) {
       return false;
     }

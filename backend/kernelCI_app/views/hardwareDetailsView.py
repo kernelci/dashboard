@@ -13,7 +13,7 @@ from rest_framework.views import APIView
 
 from kernelCI_app.constants.localization import ClientStrings
 from kernelCI_app.helpers.commonDetails import PossibleTabs
-from kernelCI_app.helpers.errorHandling import create_api_error_response
+from kernelCI_app.helpers.errorHandling import hardware_missing
 from kernelCI_app.helpers.filters import FilterParams
 from kernelCI_app.helpers.hardwareDetails import (
     assign_default_record_values,
@@ -80,6 +80,8 @@ from kernelCI_app.viewCommon import create_details_build_summary
 # supported in this project
 @method_decorator(csrf_exempt, name="dispatch")
 class HardwareDetails(APIView):
+    has_missing_resource = True
+
     def __init__(self):
         self.origin: str = None
         self.start_datetime: datetime = None
@@ -322,10 +324,9 @@ class HardwareDetails(APIView):
         )
 
         if len(trees) == 0:
-            return create_api_error_response(
-                error_message=ClientStrings.HARDWARE_NO_COMMITS,
-                status_code=HTTPStatus.OK,
-            )
+            absence = hardware_missing(hardware_id)
+            if absence is not None:
+                return absence
 
         trees_with_selected_commits = get_trees_with_selected_commit(
             trees=trees, selected_commits=self.selected_commits
@@ -350,10 +351,9 @@ class HardwareDetails(APIView):
         )
 
         if len(records) == 0 and len(build_records) == 0:
-            return create_api_error_response(
-                error_message=ClientStrings.HARDWARE_NOT_FOUND,
-                status_code=HTTPStatus.OK,
-            )
+            absence = hardware_missing(hardware_id)
+            if absence is not None:
+                return absence
 
         is_all_selected = len(self.selected_commits) == 0
 

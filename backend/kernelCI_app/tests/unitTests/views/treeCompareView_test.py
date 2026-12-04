@@ -156,6 +156,12 @@ class TestTreeCompareView(SimpleTestCase):
         self.factory = APIRequestFactory()
         self.view = TreeCompareView.as_view()
         self.url = "/api/tree/linux/master/compare"
+        self.not_found = patch(
+            "kernelCI_app.helpers.errorHandling.get_tree_not_found",
+            return_value=None,
+        )
+        self.not_found.start()
+        self.addCleanup(self.not_found.stop)
 
     @patch("kernelCI_app.views.treeCompareView.get_tree_compare_tests_change_counts")
     @patch("kernelCI_app.views.treeCompareView.get_tree_compare_boots_change_counts")

@@ -5,8 +5,6 @@ from pydantic import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from kernelCI_app.constants.localization import ClientStrings
-from kernelCI_app.helpers.errorHandling import create_api_error_response
 from kernelCI_app.helpers.logger import log_message
 from kernelCI_app.queries.checkout import get_origins
 from kernelCI_app.typeModels.origins import OriginsQueryParameters, OriginsResponse
@@ -83,8 +81,11 @@ class OriginsView(APIView):
         origin_records = get_origins(interval_in_days=query_parameters.interval_in_days)
 
         if len(origin_records) == 0:
-            return create_api_error_response(
-                error_message=ClientStrings.NO_ORIGIN_FOUND
+            return Response(
+                OriginsResponse(
+                    checkout_origins=[],
+                    test_origins=TEST_ORIGINS,
+                ).model_dump()
             )
 
         self.checkout_origins = separate_origin_records(records=origin_records)
