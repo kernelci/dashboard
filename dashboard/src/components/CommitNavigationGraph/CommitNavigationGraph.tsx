@@ -161,15 +161,31 @@ const CommitNavigationGraph = ({
   const plotInfo = plotInfoByTab[currentPageTab];
 
   useEffect(() => {
-    const commits = commitsList;
-    if (!commits?.length) {
-      setVisibleRange([0, 0]);
-      return;
-    }
-    const start = commits.findIndex(c => c === headCommitHash);
-    const last = Math.min(start + NUM_SELECTED_COMMITS, commits.length);
-    setVisibleRange([start, last]);
-  }, [commitsList, headCommitHash]);
+    const commits = commitsList ?? [];
+    setVisibleRange(current => {
+      if (!commits.length) {
+        return [0, 0];
+      }
+      const selected = treeId ? commits.indexOf(treeId) : -1;
+      const [start, end] = current;
+      const width = Math.min(NUM_SELECTED_COMMITS, commits.length);
+      if (
+        selected >= start &&
+        selected < end &&
+        end <= commits.length &&
+        end - start === width
+      ) {
+        return current;
+      }
+      const head = headCommitHash ? commits.indexOf(headCommitHash) : -1;
+      const index = selected >= 0 ? selected : Math.max(head, 0);
+      const from = Math.min(
+        index,
+        Math.max(0, commits.length - NUM_SELECTED_COMMITS),
+      );
+      return [from, Math.min(from + NUM_SELECTED_COMMITS, commits.length)];
+    });
+  }, [commitsList, headCommitHash, treeId]);
 
   const commitHashes = useMemo(
     () => commitsList?.slice(visibleRange[0], visibleRange[1]) ?? [],
@@ -218,7 +234,7 @@ const CommitNavigationGraph = ({
   }, [data, missingCommitHashes]);
 
   const canGoNewer = visibleRange[0] > 0;
-  const canGoOlder = visibleRange[1] < (commitsList?.length || 1) - 1;
+  const canGoOlder = visibleRange[1] < (commitsList?.length ?? 0);
 
   const goNewer = useCallback(() => {
     setVisibleRange(([start, end]) => [
@@ -330,7 +346,7 @@ const CommitNavigationGraph = ({
           return '';
         }
         if (context.location === 'tooltip') {
-          return `${row.commitName ?? row.commitHash}\n${formatDate(row.earliestStartTime ?? '-', true)}`;
+          return `${row.commitName || row.commitHash}\n${formatDate(row.earliestStartTime ?? '-', true)}`;
         }
         return getChartXLabel(row);
       },
