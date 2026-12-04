@@ -27,5 +27,6 @@ export default function () {
     check(defaultRes, {
         'status is 200': (r) => r.status === 200,
         'response time within limit': (r) => r.timings.duration < maxResponseTimeMs,
+        'has builds': (r) => r.json('builds.#') > 0,
     });
 }
