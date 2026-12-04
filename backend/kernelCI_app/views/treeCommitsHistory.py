@@ -771,9 +771,11 @@ class TreeCommitsHistoryList(BaseTreeCommitsHistory):
             )
 
         test_types = [t for t in include_types if t != "builds"]
-        # tree_tests_rollup has no build id, duration, full path, or lab id.
+        # tree_tests_rollup has no build id, duration, full path, or lab id, and
+        # keeps only the first compatible as hardware_key.
         needs_raw_tests = (
             self.builds_related_to_filtered_tests_only
+            or self.filterHardware
             or self.filterTestPath
             or self.filterBootPath
             or self.filterParams.filter_labs["boot"]
@@ -798,7 +800,6 @@ class TreeCommitsHistoryList(BaseTreeCommitsHistory):
             git_url=params.git_url,
             git_branch=params.git_branch,
             tree_name=params.tree_name,
-            hardware=sorted(self.filterHardware),
         )
         rows = [
             {**row, "status": status, "count": row[field]}

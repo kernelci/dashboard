@@ -1537,13 +1537,8 @@ def get_tree_commits_history_rollup(
     git_url: Optional[str],
     git_branch: Optional[str],
     tree_name: Optional[str],
-    hardware: Optional[list[str]] = None,
 ) -> list[dict]:
-    """Boot and test counters from tree_tests_rollup, one row per commit group.
-
-    Hardware filters the sums, not the rows, so a commit without a match still
-    returns zeros instead of looking like a commit with no rollup.
-    """
+    """Boot and test counters from tree_tests_rollup, one row per commit group."""
     cache_key = "treeCommitsHistoryRollup"
     params = {
         "commit_hashes": commit_hashes,
@@ -1551,7 +1546,6 @@ def get_tree_commits_history_rollup(
         "git_url_param": git_url,
         "git_branch_param": git_branch,
         "tree_name": tree_name,
-        "hardware": hardware or None,
         "uncategorized": f"{UNCATEGORIZED_STRING},NULL",
     }
     rows = get_query_cache(cache_key, params)
@@ -1567,10 +1561,7 @@ def get_tree_commits_history_rollup(
     git_url_full_clause = "AND " + git_url_clause if git_url_clause else ""
 
     sums = ",\n".join(
-        f"SUM(tr.{field}) FILTER (WHERE %(hardware)s::text[] IS NULL"
-        f" OR tr.hardware_key = ANY(%(hardware)s)"
-        f" OR tr.test_platform = ANY(%(hardware)s)) AS {field}"
-        for field in ROLLUP_STATUS_FIELDS.values()
+        f"SUM(tr.{field}) AS {field}" for field in ROLLUP_STATUS_FIELDS.values()
     )
 
     query = f"""
