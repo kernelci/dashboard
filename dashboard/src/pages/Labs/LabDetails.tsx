@@ -78,6 +78,7 @@ import {
   type TableStatusOption,
 } from '@/utils/tableStatusFilter';
 import { status } from '@/utils/constants/database';
+import { REDUCED_TIME_SEARCH } from '@/utils/constants/general';
 import { formatDate } from '@/utils/utils';
 
 import LabProvided from './LabProvided';
@@ -480,13 +481,13 @@ const backToLabs = (previous: {
   listingSize?: number;
 }): {
   origin?: string;
-  intervalInDays?: number;
-  labsSearch?: string;
+  intervalInDays: number;
+  labsSearch: string;
   listingSize?: number;
 } => ({
   origin: previous.origin,
-  intervalInDays: previous.intervalInDays,
-  labsSearch: previous.labsSearch,
+  intervalInDays: previous.intervalInDays ?? REDUCED_TIME_SEARCH,
+  labsSearch: previous.labsSearch ?? '',
   listingSize: previous.listingSize,
 });
 
