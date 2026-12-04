@@ -52,6 +52,10 @@ chmod +x ./setup-dashboard-db.sh
 export BACKEND_VOLUME_DIR=${BACKEND_VOLUME_DIR:-/volume_data}
 mkdir -p "$BACKEND_VOLUME_DIR"
 
+# Notification jobs still read sqlite
+chmod +x ./migrate-cache-db.sh
+./migrate-cache-db.sh
+
 # Update the MAIN db (includes notification tables)
 chmod +x ./migrate-app-db.sh
 ./migrate-app-db.sh
