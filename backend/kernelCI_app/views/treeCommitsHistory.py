@@ -14,6 +14,7 @@ from kernelCI_app.constants.general import (
     UNKNOWN_STRING,
 )
 from kernelCI_app.constants.localization import ClientStrings
+from kernelCI_app.constants.process_pending import ROLLUP_STATUS_FIELDS
 from kernelCI_app.helpers.errorHandling import create_api_error_response
 from kernelCI_app.helpers.filters import (
     FilterParams,
@@ -30,6 +31,7 @@ from kernelCI_app.helpers.misc import (
 from kernelCI_app.queries.tree import (
     get_tree_commit_history,
     get_tree_commit_history_hashes_aggregated,
+    get_tree_commits_history_rollup,
 )
 from kernelCI_app.typeModels.common import StatusCount
 from kernelCI_app.typeModels.commonOpenApiParameters import (
@@ -717,36 +719,13 @@ class TreeCommitsHistoryList(BaseTreeCommitsHistory):
             params.builds_related_to_filtered_tests_only
         )
 
-        include_types = params.types
+        include_types = params.types or ["builds", "boots", "tests"]
         if params.types == ["builds"] and (
             self.builds_related_to_filtered_tests_only or len(self.filterHardware) > 0
         ):
             include_types = ["builds", "boots", "tests"]
 
-        commit_history_list = get_tree_commit_history_hashes_aggregated(
-            commit_hashes=commit_hashes,
-            origin=params.origin,
-            git_url=params.git_url,
-            git_branch=params.git_branch,
-            tree_name=params.tree_name,
-            include_types=include_types,
-            platform_filter=list(self.filterParams.filterHardware),
-            build_labs=self.filterParams.filter_labs["build"],
-            boot_labs=self.filterParams.filter_labs["boot"],
-            test_labs=self.filterParams.filter_labs["test"],
-            builds_duration=(
-                self.filterParams.filterBuildDurationMin,
-                self.filterParams.filterBuildDurationMax,
-            ),
-            boots_duration=(
-                self.filterParams.filterBootDurationMin,
-                self.filterParams.filterBootDurationMax,
-            ),
-            tests_duration=(
-                self.filterParams.filterTestDurationMin,
-                self.filterParams.filterTestDurationMax,
-            ),
-        )
+        commit_history_list = self._history_rows(params, commit_hashes, include_types)
 
         results = self.aggregate_commits(commit_hashes, commit_history_list)
 
@@ -758,3 +737,81 @@ class TreeCommitsHistoryList(BaseTreeCommitsHistory):
             return Response(data=e.json(), status=HTTPStatus.INTERNAL_SERVER_ERROR)
 
         return Response(valid_response.model_dump(by_alias=True))
+
+    def _history_rows(
+        self,
+        params: TreeCommitsHistoryQueryParameters,
+        commit_hashes: list[str],
+        include_types: list[str],
+    ) -> list[dict]:
+        def aggregated(hashes: list[str], types: list[str]) -> list[dict]:
+            return get_tree_commit_history_hashes_aggregated(
+                commit_hashes=hashes,
+                origin=params.origin,
+                git_url=params.git_url,
+                git_branch=params.git_branch,
+                tree_name=params.tree_name,
+                include_types=types,
+                platform_filter=list(self.filterParams.filterHardware),
+                build_labs=self.filterParams.filter_labs["build"],
+                boot_labs=self.filterParams.filter_labs["boot"],
+                test_labs=self.filterParams.filter_labs["test"],
+                builds_duration=(
+                    self.filterParams.filterBuildDurationMin,
+                    self.filterParams.filterBuildDurationMax,
+                ),
+                boots_duration=(
+                    self.filterParams.filterBootDurationMin,
+                    self.filterParams.filterBootDurationMax,
+                ),
+                tests_duration=(
+                    self.filterParams.filterTestDurationMin,
+                    self.filterParams.filterTestDurationMax,
+                ),
+            )
+
+        test_types = [t for t in include_types if t != "builds"]
+        # tree_tests_rollup has no build id, duration, full path, or lab id, and
+        # keeps only the first compatible as hardware_key.
+        needs_raw_tests = (
+            self.builds_related_to_filtered_tests_only
+            or self.filterHardware
+            or self.filterTestPath
+            or self.filterBootPath
+            or self.filterParams.filter_labs["boot"]
+            or self.filterParams.filter_labs["test"]
+            or any(
+                value is not None
+                for value in (
+                    self.filterBootDurationMin,
+                    self.filterBootDurationMax,
+                    self.filterTestDurationMin,
+                    self.filterTestDurationMax,
+                )
+            )
+        )
+
+        if not test_types or needs_raw_tests:
+            return aggregated(commit_hashes, include_types)
+
+        rollup = get_tree_commits_history_rollup(
+            commit_hashes=commit_hashes,
+            origin=params.origin,
+            git_url=params.git_url,
+            git_branch=params.git_branch,
+            tree_name=params.tree_name,
+        )
+        rows = [
+            {**row, "status": status, "count": row[field]}
+            for row in rollup
+            if ("boots" if row["is_boot"] else "tests") in test_types
+            for status, field in ROLLUP_STATUS_FIELDS.items()
+            if row[field]
+        ]
+        with_rollup = {row["git_commit_hash"] for row in rollup}
+        missing = [h for h in commit_hashes if h not in with_rollup]
+        if missing:
+            rows += aggregated(missing, test_types)
+        if "builds" in include_types:
+            rows += aggregated(commit_hashes, ["builds"])
+        return rows
