@@ -45,7 +45,7 @@ client = TestClient()
                 git_repository_branch="unexistent",
                 config_name="unexistent",
             ),
-            HTTPStatus.BAD_REQUEST,
+            HTTPStatus.NOT_FOUND,
             True,
         ),
         (

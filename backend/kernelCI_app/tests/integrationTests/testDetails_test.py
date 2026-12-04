@@ -18,7 +18,7 @@ client = TestClient()
     "test_id, status_code, has_error_body",
     [
         ("maestro:67b898cdf7707533c0067a02", HTTPStatus.OK, False),
-        ("invalid_id", HTTPStatus.OK, True),
+        ("invalid_id", HTTPStatus.NOT_FOUND, True),
     ],
 )
 def test_get(test_id, status_code, has_error_body):
@@ -38,23 +38,24 @@ def test_get(test_id, status_code, has_error_body):
 
 
 @pytest.mark.parametrize(
-    "test_id, status_code, has_error_body",
+    "test_id, has_issues",
     [
-        ("maestro:67b898cdf7707533c0067a02", HTTPStatus.OK, True),
-        ("maestro:67bd70e6323b35c54a8824a0", HTTPStatus.OK, False),
+        ("maestro:67b898cdf7707533c0067a02", False),
+        ("maestro:67bd70e6323b35c54a8824a0", True),
     ],
 )
-def test_get_issues(test_id, status_code, has_error_body):
+def test_get_issues(test_id, has_issues):
     response = client.get_test_issues(test_id=test_id)
     content = string_to_json(response.content.decode())
     assert_status_code_and_error_response(
         response=response,
         content=content,
-        status_code=status_code,
-        should_error=has_error_body,
+        status_code=HTTPStatus.OK,
+        should_error=False,
     )
+    assert bool(content) == has_issues
 
-    if not has_error_body:
+    if has_issues:
         assert_has_fields_in_response_content(
             fields=issues_resource_fields, response_content=content[0]
         )

@@ -12,21 +12,23 @@ client = TreeClient()
 
 
 @pytest.mark.parametrize(
-    "tree_name, git_branch, query, has_error_body",
+    "tree_name, git_branch, query, status_code, has_error_body",
     [
-        ("android", "android-mainline", {}, False),
-        ("next", "pending-fixes", {"origin": "broonie"}, False),
-        ("invalid_tree_name", "invalid_branch", {}, True),
+        ("android", "android-mainline", {}, HTTPStatus.OK, False),
+        ("next", "pending-fixes", {"origin": "broonie"}, HTTPStatus.OK, False),
+        ("invalid_tree_name", "invalid_branch", {}, HTTPStatus.NOT_FOUND, True),
         (
             "broonie-misc",
             "for-kernelci",
             {},
+            HTTPStatus.OK,
             False,
         ),
         (
             "agross",
             "for-next",
             {},
+            HTTPStatus.NOT_FOUND,
             True,
         ),
         (
@@ -36,6 +38,7 @@ client = TreeClient()
                 "origin": "maestro",
                 "commit_hash": "fdf4d20b86285d7b4d1c2d3349a1bd1bc41b24ba",
             },
+            HTTPStatus.OK,
             False,
         ),
         (
@@ -45,13 +48,26 @@ client = TreeClient()
                 "origin": "broonie",
                 "commit_hash": "33040a50cdaec186c13ef3f7b9c9b668d8e32637",
             },
+            HTTPStatus.OK,
             False,
         ),
-        ("android", "android-mainline", {"commit_hash": "wrong_hash"}, True),
-        ("invalid_tree_name", "invalid_branch", {"commit_hash": "any_hash"}, True),
+        (
+            "android",
+            "android-mainline",
+            {"commit_hash": "wrong_hash"},
+            HTTPStatus.NOT_FOUND,
+            True,
+        ),
+        (
+            "invalid_tree_name",
+            "invalid_branch",
+            {"commit_hash": "any_hash"},
+            HTTPStatus.NOT_FOUND,
+            True,
+        ),
     ],
 )
-def test_tree_latest(tree_name, git_branch, query, has_error_body):
+def test_tree_latest(tree_name, git_branch, query, status_code, has_error_body):
     response = client.get_tree_latest(
         tree_name=tree_name, git_branch=git_branch, query=query
     )
@@ -59,7 +75,7 @@ def test_tree_latest(tree_name, git_branch, query, has_error_body):
     assert_status_code_and_error_response(
         response=response,
         content=content,
-        status_code=HTTPStatus.OK,
+        status_code=status_code,
         should_error=has_error_body,
     )
     if not has_error_body:
