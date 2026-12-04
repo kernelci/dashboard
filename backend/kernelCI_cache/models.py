@@ -4,7 +4,7 @@ from kernelCI_app.constants.general import DEFAULT_ORIGIN
 
 
 class NotificationsCheckout(models.Model):
-    notification_message_id = models.TextField()
+    notification_message_id = models.TextField(unique=True)
     notification_sent = models.DateTimeField()
     checkout_id = models.TextField()
     git_repository_branch = models.TextField()
