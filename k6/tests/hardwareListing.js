@@ -9,7 +9,7 @@ export const options = {
 };
 
 export default function () {
-    const defaultRes = http.get("http://test-backend:8000/api/hardware?" +
+    const defaultRes = http.get("http://test-backend:8000/api/hardware/?" +
         `startTimestampInSeconds=${startTimestampInSeconds}&` +
         `endTimestampInSeconds=${endTimestampInSeconds}&` +
         "origin=maestro");
