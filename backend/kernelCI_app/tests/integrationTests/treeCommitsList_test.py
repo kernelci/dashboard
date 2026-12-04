@@ -38,7 +38,7 @@ def request_data(tree_name: str, git_branch: str, query: dict) -> tuple[Response
                 "origin": "maestro",
                 "git_url": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
             },
-            HTTPStatus.OK,
+            HTTPStatus.NOT_FOUND,
             True,
         ),
     ],
@@ -56,11 +56,4 @@ def test_tree_commits_list_view(
         content=content,
         status_code=status_code,
         should_error=has_error_body,
-    )
-
-    assert_status_code_and_error_response(
-        response=response,
-        content=content,
-        status_code=HTTPStatus.OK,
-        should_error=False,
     )

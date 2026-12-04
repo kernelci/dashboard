@@ -21,7 +21,7 @@ client = BuildClient()
     "build_id, status_code, has_error_body",
     [
         ("maestro:67b62592f7707533c0ff7a95", HTTPStatus.OK, False),
-        ("invalid_id", HTTPStatus.OK, True),
+        ("invalid_id", HTTPStatus.NOT_FOUND, True),
     ],
 )
 def test_get_build_details(
@@ -47,7 +47,7 @@ def test_get_build_details(
     [
         ("maestro:dummy_67cb759a180183719578307e_x86_64", HTTPStatus.OK, False),
         ("maestro:67ce32e418018371957d36b1", HTTPStatus.OK, False),
-        ("invalid_id", HTTPStatus.OK, True),
+        ("invalid_id", HTTPStatus.NOT_FOUND, True),
     ],
 )
 def test_get_build_tests(
@@ -78,7 +78,7 @@ def test_get_build_tests(
     "build_id, status_code, has_error_body",
     [
         ("redhat:1701576995-x86_64-kernel", HTTPStatus.OK, False),
-        ("invalid_id", HTTPStatus.OK, True),
+        ("invalid_id", HTTPStatus.NOT_FOUND, True),
     ],
 )
 def test_get_build_issues(

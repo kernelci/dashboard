@@ -37,7 +37,11 @@ def request_data(base_tree: dict, filters: dict | None = None) -> tuple[Response
 @pytest.mark.parametrize(
     "tree, status_code, has_error_body",
     [
-        ({"id": "invalid_id", "query": {"origin": "maestro"}}, HTTPStatus.OK, True),
+        (
+            {"id": "invalid_id", "query": {"origin": "maestro"}},
+            HTTPStatus.NOT_FOUND,
+            True,
+        ),
         ({"id": ARM64_TREE["id"], "query": {}}, HTTPStatus.BAD_REQUEST, True),
         (ARM64_TREE, HTTPStatus.OK, False),
     ],
@@ -56,9 +60,9 @@ def test_no_filters(
     if not has_error_body:
         assert_tree_commit_history_fields(content[0])
 
-    if pytestconfig.getoption("--run-all") and len(content) > 1:
-        for tree in content[1:]:
-            assert_tree_commit_history_fields(tree)
+        if pytestconfig.getoption("--run-all") and len(content) > 1:
+            for tree in content[1:]:
+                assert_tree_commit_history_fields(tree)
 
 
 @pytest.mark.parametrize(
