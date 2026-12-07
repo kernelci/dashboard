@@ -1,7 +1,6 @@
 import type { RequiredStatusCount } from '@/types/general';
 import type { TIssue } from '@/types/issues';
 import type {
-  LabAttentionItem,
   LabDailyPoint,
   LabDailySeries,
   LabDetailsTree,
@@ -130,15 +129,4 @@ export const checkedTreeParams = (
     return undefined;
   }
   return [...selectedKeys].sort();
-};
-
-export const attentionLines = (
-  items: Pick<LabAttentionItem, 'kind' | 'path'>[],
-): string[] | null => {
-  if (items.length === 0) {
-    return null;
-  }
-  return items.map(item =>
-    item.kind === 'boot' ? 'boot' : item.path || 'test',
-  );
 };

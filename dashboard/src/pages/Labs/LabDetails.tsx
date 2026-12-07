@@ -1,13 +1,6 @@
-import {
-  useCallback,
-  useEffect,
-  useState,
-  type JSX,
-  type ReactNode,
-} from 'react';
+import { useCallback, type JSX, type ReactNode } from 'react';
 
 import { format } from 'date-fns';
-import { MdWarningAmber } from 'react-icons/md';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import {
@@ -19,14 +12,12 @@ import {
 } from '@tanstack/react-router';
 
 import {
-  useLabAttention,
   useLabBoots,
   useLabBuilds,
   useLabDetails,
   useLabTests,
 } from '@/api/labDetails';
 
-import { ChevronRightAnimate } from '@/components/AnimatedIcons/Chevron';
 import { BaseBanner } from '@/components/Banner/BaseBanner';
 import { BaseCard } from '@/components/Cards/BaseCard';
 import { LineChart } from '@/components/LineChart';
@@ -49,20 +40,13 @@ import { MemoizedStatusCard } from '@/components/Tabs/StatusCard';
 import Tabs from '@/components/Tabs/Tabs';
 import { TestsTable } from '@/components/TestsTable/TestsTable';
 import { CommitTagTooltip } from '@/components/Tooltip/CommitTagTooltip';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/components/ui/collapsible';
 import { Separator } from '@/components/ui/separator';
 import { TableBody, TableCell, TableRow } from '@/components/ui/table';
 
 import type { Status } from '@/types/database';
 import type { MessagesKey } from '@/locales/messages';
 import type {
-  LabAttentionItem,
   LabDailyPoint,
   LabDetailsTree,
   LabTestRow,
@@ -81,12 +65,7 @@ import { status } from '@/utils/constants/database';
 import { formatDate } from '@/utils/utils';
 
 import LabProvided from './LabProvided';
-import {
-  attentionLines,
-  checkedTreeParams,
-  sumLabTrees,
-  toStatusCount,
-} from './labDetails';
+import { checkedTreeParams, sumLabTrees, toStatusCount } from './labDetails';
 
 const dayLabel = (day: string): string => {
   const [year, month, date] = day.split('-').map(Number);
@@ -377,102 +356,6 @@ const TreeTable = ({
   </BaseTable>
 );
 
-const LabAttention = ({
-  items,
-}: {
-  items: LabAttentionItem[];
-}): JSX.Element | null => {
-  const lines = attentionLines(items);
-  if (!lines) {
-    return null;
-  }
-
-  return (
-    <Collapsible
-      className="group border-dark-gray mb-6 overflow-hidden rounded-xl border bg-white text-sm text-black"
-      data-test-id="lab-attention"
-    >
-      <CollapsibleTrigger className="flex w-full items-center gap-2 bg-amber-50 px-3 py-2 text-left text-amber-950">
-        <MdWarningAmber className="size-5 shrink-0" aria-hidden />
-        <span className="font-medium">
-          {lines.map((test, index) => {
-            const item = items[index];
-            if (!item) {
-              return null;
-            }
-            return (
-              <span
-                key={`${item.kind}-${item.path ?? ''}-${item.platform}-${item.tree_name}-${item.commit_hash ?? ''}`}
-              >
-                {index > 0 && ' / '}
-                <FormattedMessage
-                  id="labDetails.attentionProblem"
-                  values={{ test, platform: item.platform }}
-                />
-              </span>
-            );
-          })}
-        </span>
-        <ChevronRightAnimate className="ml-auto size-5 shrink-0" />
-      </CollapsibleTrigger>
-      <CollapsibleContent>
-        {items.map(item => (
-          <div
-            key={`${item.kind}-${item.path ?? ''}-${item.platform}-${item.tree_name}-${item.commit_hash ?? ''}`}
-            className="border-dark-gray border-t px-4 py-3"
-          >
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {(
-                [
-                  ['global.platform', item.platform],
-                  [
-                    'global.treeBranch',
-                    `${item.tree_name} / ${item.git_branch}`,
-                  ],
-                  [
-                    'globalTable.commitTag',
-                    <CommitTagTooltip
-                      key={item.commit_hash}
-                      commitName={item.commit_name ?? undefined}
-                      commitHash={item.commit_hash ?? undefined}
-                      commitTags={commitTags(item.commit_name)}
-                    />,
-                  ],
-                  ['global.config', item.config_name],
-                  ['global.architecture', item.architecture],
-                  ['global.compiler', item.compiler],
-                  ['global.date', item.last_failure_date],
-                ] as [MessagesKey, ReactNode][]
-              ).map(([labelId, value]) => (
-                <div key={labelId}>
-                  <div className="text-xs text-gray-500">
-                    <FormattedMessage id={labelId} />
-                  </div>
-                  <div className="break-all">{value}</div>
-                </div>
-              ))}
-            </div>
-            <div className="mt-3 flex flex-wrap items-center gap-1.5">
-              <span className="text-xs text-gray-500">
-                <FormattedMessage id="labDetails.passedIn" />
-              </span>
-              {item.passed_labs.map(lab => (
-                <Badge
-                  key={lab}
-                  variant="greenTag"
-                  className="text-sm font-normal text-nowrap normal-case"
-                >
-                  {lab}
-                </Badge>
-              ))}
-            </div>
-          </div>
-        ))}
-      </CollapsibleContent>
-    </Collapsible>
-  );
-};
-
 const backToLabs = (previous: {
   origin?: string;
   intervalInDays?: number;
@@ -546,11 +429,6 @@ const LabDetails = (): JSX.Element => {
   const builds = useLabBuilds(labName, treeFilter, rowsEnabled);
   const boots = useLabBoots(labName, treeFilter, rowsEnabled);
   const tests = useLabTests(labName, treeFilter, rowsEnabled);
-  const [loadAttention, setLoadAttention] = useState(false);
-  const attention = useLabAttention(labName, loadAttention);
-  useEffect(() => {
-    setLoadAttention(trees.length > 0);
-  }, [trees.length]);
 
   const onTabChange = useCallback(
     (value: string) => {
@@ -642,7 +520,6 @@ const LabDetails = (): JSX.Element => {
           </div>
         ) : (
           <div className="mt-5 flex flex-col">
-            <LabAttention items={attention.data ?? []} />
             <TreeTable
               trees={trees}
               selection={selection}

@@ -4,7 +4,6 @@ import { useQuery } from '@tanstack/react-query';
 import { useSearch } from '@tanstack/react-router';
 
 import type {
-  LabAttentionItem,
   LabBootRow,
   LabBuildRow,
   LabDetailsResponse,
@@ -112,22 +111,3 @@ export const useLabTests = (
     );
     return data.tests;
   });
-
-export const useLabAttention = (
-  labName: string,
-  enabled: boolean,
-): UseQueryResult<LabAttentionItem[]> => {
-  const listing = useLabWindow();
-  return useQuery({
-    queryKey: ['labAttention', labName, listing],
-    queryFn: async () => {
-      const data = await RequestData.get<{ items: LabAttentionItem[] }>(
-        labPath(labName, 'lab-attention/'),
-        { params: listingParams(listing) },
-      );
-      return data.items;
-    },
-    enabled,
-    refetchOnWindowFocus: false,
-  });
-};
