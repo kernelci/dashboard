@@ -652,7 +652,7 @@ def get_hardware_details_data(
     boot_labs: Optional[set[str]] = None,
     test_labs: Optional[set[str]] = None,
 ):
-    cache_key = "hardwareDetailsFullDataByCheckoutV3"
+    cache_key = "hardwareDetailsFullDataByCheckoutV4"
 
     tests_cache_params = {
         "hardware_id": hardware_id,
@@ -699,8 +699,9 @@ def get_hardware_build_data(
     end_datetime: datetime,
     build_origins: Optional[list[str]] = None,
     build_labs: Optional[set[str]] = None,
+    full_environment_misc: bool = False,
 ):
-    cache_key = "hardwareDetailsBuildDataByCheckoutV2"
+    cache_key = "hardwareDetailsBuildDataByCheckoutV3"
     cache_params = {
         "hardware_id": hardware_id,
         "build_origins": build_origins,
@@ -708,6 +709,7 @@ def get_hardware_build_data(
         "trees": trees_with_selected_commits,
         "start_date": start_datetime,
         "end_date": end_datetime,
+        "full_environment_misc": full_environment_misc,
     }
     records = get_query_cache(cache_key, cache_params)
     if not records:
@@ -718,6 +720,7 @@ def get_hardware_build_data(
             end_date=end_datetime,
             build_origins=build_origins,
             build_labs=build_labs,
+            full_environment_misc=full_environment_misc,
         )
         set_query_cache(key=cache_key, params=cache_params, rows=records)
     return records
@@ -1019,6 +1022,12 @@ _ERROR_ONLY_MISC = "jsonb_build_object('error_msg', tests.misc -> 'error_msg')"
 _LAB_ONLY_MISC = "jsonb_build_object('lab', builds.misc -> 'lab')"
 
 
+def _misc_columns(full_environment_misc: bool) -> tuple[str, str, str]:
+    if full_environment_misc:
+        return ("tests.environment_misc", "tests.misc", "builds.misc")
+    return (_PLATFORM_ONLY_MISC, _ERROR_ONLY_MISC, _LAB_ONLY_MISC)
+
+
 _HISTORY_RECORD_COLUMNS = """
                 tests.id,
                 tests.origin AS test_origin,
@@ -1047,21 +1056,21 @@ _HISTORY_RECORD_COLUMNS = """
                 tests.lab_id AS lab_id
 """
 
-_FULL_RECORD_COLUMNS = f"""
+_FULL_RECORD_COLUMNS = """
                 tests.id,
                 tests.origin AS test_origin,
-                {_PLATFORM_ONLY_MISC} AS environment_misc,
+                {environment_misc} AS environment_misc,
                 tests.path,
                 tests.log_url,
                 tests.status,
                 tests.start_time,
                 tests.duration,
-                {_ERROR_ONLY_MISC} AS misc,
+                {test_misc} AS misc,
                 tests.build_id,
                 tests.environment_compatible,
                 builds.architecture AS build__architecture,
                 builds.config_name AS build__config_name,
-                {_LAB_ONLY_MISC} AS build__misc,
+                {build_misc} AS build__misc,
                 builds.config_url AS build__config_url,
                 builds.compiler AS build__compiler,
                 builds.status AS build__status,
@@ -1109,14 +1118,15 @@ def query_records(
     test_origin_sql, test_origin_params = _positional_origin_sql(
         "tests.origin", test_origins
     )
+    environment_misc, test_misc, build_misc = _misc_columns(full_environment_misc)
     columns_sql = (
-        _HISTORY_RECORD_COLUMNS.format(
-            environment_misc="tests.environment_misc"
-            if full_environment_misc
-            else _PLATFORM_ONLY_MISC
-        )
+        _HISTORY_RECORD_COLUMNS.format(environment_misc=environment_misc)
         if history_only
-        else _FULL_RECORD_COLUMNS
+        else _FULL_RECORD_COLUMNS.format(
+            environment_misc=environment_misc,
+            test_misc=test_misc,
+            build_misc=build_misc,
+        )
     )
     query = (
         _PLATFORM_TESTS_CTE
@@ -1188,6 +1198,7 @@ def query_build_records(
     end_date: datetime,
     build_origins: Optional[list[str]] = None,
     build_labs: Optional[set[str]] = None,
+    full_environment_misc: bool = False,
 ) -> list[dict] | None:
     """One row per build on the selected checkouts that tested this platform."""
     checkouts = _checkout_rows(trees)
@@ -1202,6 +1213,7 @@ def query_build_records(
     )
     build_lab_sql, build_lab_values = as_positional(build_lab_sql, build_lab_params)
     build_lab_clause = f"AND {build_lab_sql}" if build_lab_sql else ""
+    environment_misc, test_misc, build_misc = _misc_columns(full_environment_misc)
     query = (
         _PLATFORM_TESTS_CTE
         + """
@@ -1277,9 +1289,9 @@ def query_build_records(
                 builds.id, tests.start_time DESC
             """
     ).format(
-        environment_misc=_PLATFORM_ONLY_MISC,
-        test_misc=_ERROR_ONLY_MISC,
-        build_misc=_LAB_ONLY_MISC,
+        environment_misc=environment_misc,
+        test_misc=test_misc,
+        build_misc=build_misc,
         build_origin_sql=build_origin_sql,
         build_lab_clause=build_lab_clause,
         checkouts=", ".join(["(%s, %s, %s, %s, %s)"] * len(checkouts)),

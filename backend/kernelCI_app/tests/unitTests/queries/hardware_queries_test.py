@@ -10,6 +10,7 @@ from kernelCI_app.queries.hardware import (
     get_hardware_details_data,
     get_hardware_details_summary,
     get_hardware_trees_data,
+    query_build_records,
     query_records,
 )
 from kernelCI_app.tests.unitTests.queries.conftest import (
@@ -325,11 +326,24 @@ class TestQueryRecords:
             executed_query
         )
         assert "jsonb_build_object('lab', builds.misc -> 'lab')" in executed_query
-        assert "tests.environment_misc," not in executed_query
+        assert "tests.environment_misc AS environment_misc" not in executed_query
         assert "tests.comment" not in executed_query
         assert "incidents.id" not in executed_query
         assert "git_commit_name" not in executed_query
         assert "WITH hardware_rows" not in executed_query
+
+        query_records(
+            hardware_id="hardware",
+            trees=[TEST_TREE],
+            start_date=START_DATE,
+            end_date=END_DATE,
+            full_environment_misc=True,
+        )
+        full_query = mock_cursor.execute.call_args[0][0]
+        assert "tests.environment_misc AS environment_misc" in full_query
+        assert "tests.misc AS misc" in full_query
+        assert "builds.misc AS build__misc" in full_query
+        assert "jsonb_build_object" not in full_query
 
         query_records(
             hardware_id="hardware",
@@ -359,3 +373,21 @@ class TestQueryRecords:
         full_misc_query = mock_cursor.execute.call_args[0][0]
         assert "tests.environment_misc AS environment_misc" in full_misc_query
         assert "jsonb_build_object" not in full_misc_query
+
+    @patch("kernelCI_app.queries.hardware.connection")
+    def test_query_build_records_misc_projection(self, mock_connection):
+        mock_cursor = setup_mock_cursor(mock_connection)
+        mock_cursor.description = [("id",)]
+        mock_cursor.__iter__.return_value = iter([])
+
+        query_build_records(
+            hardware_id="hardware",
+            trees=[TEST_TREE],
+            start_date=START_DATE,
+            end_date=END_DATE,
+            full_environment_misc=True,
+        )
+        full_query = mock_cursor.execute.call_args[0][0]
+        assert "tests.misc AS misc" in full_query
+        assert "builds.misc AS build__misc" in full_query
+        assert "jsonb_build_object" not in full_query

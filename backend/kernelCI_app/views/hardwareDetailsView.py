@@ -334,6 +334,7 @@ class HardwareDetails(APIView):
             start_datetime=self.start_datetime,
             end_datetime=self.end_datetime,
             test_origins=origins["test_origins"],
+            full_environment_misc=True,
         )
         build_records = get_hardware_build_data(
             hardware_id=hardware_id,
@@ -341,6 +342,7 @@ class HardwareDetails(APIView):
             start_datetime=self.start_datetime,
             end_datetime=self.end_datetime,
             build_origins=origins["build_origins"],
+            full_environment_misc=True,
         )
 
         if len(records) == 0 and len(build_records) == 0:
