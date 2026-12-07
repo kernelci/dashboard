@@ -114,18 +114,3 @@ export type LabTestRow = {
   log_excerpt?: string | null;
   environment_misc?: Record<string, unknown> | null;
 };
-
-export type LabAttentionItem = {
-  kind: 'boot' | 'test';
-  path?: string | null;
-  platform: string;
-  tree_name: string;
-  git_branch: string;
-  commit_name?: string | null;
-  commit_hash?: string | null;
-  config_name: string;
-  architecture: string;
-  compiler: string;
-  last_failure_date: string;
-  passed_labs: string[];
-};

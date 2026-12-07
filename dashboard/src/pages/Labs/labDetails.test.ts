@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { RequiredStatusCount } from '@/types/general';
 import type { LabDetailsTree } from '@/types/labDetails';
 
-import { attentionLines, checkedTreeParams, sumLabTrees } from './labDetails';
+import { checkedTreeParams, sumLabTrees } from './labDetails';
 
 const count = (pass: number, fail = 0): RequiredStatusCount => ({
   PASS: pass,
@@ -67,13 +67,5 @@ describe('labDetails', () => {
 
     expect(checkedTreeParams(2, ['a', 'b'])).toBeUndefined();
     expect(checkedTreeParams(2, ['b'])).toEqual(['b']);
-
-    expect(attentionLines([])).toBeNull();
-    expect(
-      attentionLines([
-        { kind: 'boot', path: null },
-        { kind: 'test', path: 'kselftest' },
-      ]),
-    ).toEqual(['boot', 'kselftest']);
   });
 });
