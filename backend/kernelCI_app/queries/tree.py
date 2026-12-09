@@ -1564,24 +1564,32 @@ def get_tree_commits_history_rollup(
         f"SUM(tr.{field}) AS {field}" for field in ROLLUP_STATUS_FIELDS.values()
     )
 
+    # One row per checkout identity. The earliest start_time and every tag
+    # come from all of its checkouts. DISTINCT ON the latest checkout drops
+    # both. MATERIALIZED keeps this aggregate out of the rollup join.
     query = f"""
-        WITH relevant_checkouts AS (
-            SELECT DISTINCT ON (c.git_commit_hash)
+        WITH relevant_checkouts AS MATERIALIZED (
+            SELECT
                 c.git_commit_hash,
-                c.git_commit_name,
-                c.git_commit_tags,
-                c.start_time,
+                (ARRAY_AGG(
+                    c.git_commit_name ORDER BY c.start_time DESC NULLS LAST
+                ))[1] AS git_commit_name,
+                ARRAY_REMOVE(ARRAY_AGG(DISTINCT tag), NULL) AS git_commit_tags,
+                MIN(c.start_time) AS start_time,
                 c.tree_name,
                 c.git_repository_branch,
                 c.git_repository_url,
                 c.origin
             FROM checkouts c
+            LEFT JOIN LATERAL UNNEST(c.git_commit_tags) AS tag ON true
             WHERE c.git_commit_hash = ANY(%(commit_hashes)s)
                 AND c.origin = %(origin_param)s
                 AND {checkout_clauses["git_branch_clause"]}
                 {tree_name_full_clause}
                 {git_url_full_clause}
-            ORDER BY c.git_commit_hash, c.start_time DESC
+            GROUP BY
+                c.git_commit_hash, c.tree_name, c.git_repository_branch,
+                c.git_repository_url, c.origin
         )
         SELECT
             rc.git_commit_hash,

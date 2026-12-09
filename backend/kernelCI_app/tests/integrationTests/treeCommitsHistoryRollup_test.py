@@ -1,5 +1,7 @@
 """Commit history reads boot and test counts from tree_tests_rollup."""
 
+from datetime import datetime, timezone
+
 import pytest
 from django.core.cache import cache
 from rest_framework.test import APIClient
@@ -88,3 +90,56 @@ def test_commits_history_reads_seeded_rollup():
         "null": 0,
     }
     assert row["builds"]["PASS"] == 0
+
+
+def test_commits_history_keeps_earliest_time_and_every_tag():
+    earlier = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    later = datetime(2026, 1, 2, tzinfo=timezone.utc)
+    shared_checkout = dict(
+        origin=ORIGIN,
+        tree_name=TREE,
+        git_repository_branch=BRANCH,
+        git_repository_url=URL,
+        git_commit_hash=HASH,
+    )
+    CheckoutFactory(
+        id="rollup-history-earlier",
+        git_commit_name="earlier-name",
+        git_commit_tags=["v1"],
+        start_time=earlier,
+        **shared_checkout,
+    )
+    CheckoutFactory(
+        id="rollup-history-later",
+        git_commit_name="later-name",
+        git_commit_tags=["v2"],
+        start_time=later,
+        **shared_checkout,
+    )
+    TreeTestsRollupFactory(
+        **shared_checkout,
+        path_group="boot",
+        is_boot=True,
+        pass_tests=4,
+        build_config_name="defconfig",
+        build_architecture="x86_64",
+        build_compiler="gcc",
+        hardware_key="board",
+    )
+
+    response = APIClient().get(
+        "/api/tree/commits-history",
+        {
+            "origin": ORIGIN,
+            "tree_name": TREE,
+            "git_branch": BRANCH,
+            "commit_hashes": HASH,
+        },
+    )
+
+    assert response.status_code == 200
+    row = response.json()[0]
+    assert row["earliest_start_time"].startswith("2026-01-01T00:00:00")
+    assert row["git_commit_name"] == "later-name"
+    assert set(row["git_commit_tags"]) == {"v1", "v2"}
+    assert row["boots"]["pass"] == 4
