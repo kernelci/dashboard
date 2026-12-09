@@ -155,3 +155,12 @@ def test_hash_route_missing_resource_message(git_url, branch, commit, message):
     )
     assert response.status_code == 404
     assert response.json()["error"] == message
+
+
+def test_commits_with_unknown_url_is_missing_tree():
+    response = APIClient().get(
+        "/api/tree/stable/linux-6.1.y/commits",
+        {"origin": "maestro", "git_url": "https://example.org/missing.git"},
+    )
+    assert response.status_code == 404
+    assert response.json()["resource"] == "tree"

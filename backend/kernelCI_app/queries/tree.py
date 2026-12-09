@@ -40,8 +40,10 @@ def get_tree_not_found(
     tree = Checkouts.objects.filter(origin=origin)
     if tree_name:
         tree = tree.filter(tree_name=tree_name)
-    if not (tree_name and git_branch):
-        tree = tree.filter(git_repository_url=git_url or None)
+    if git_url:
+        tree = tree.filter(git_repository_url=git_url)
+    elif not (tree_name and git_branch):
+        tree = tree.filter(git_repository_url=None)
     branch = tree.filter(git_repository_branch=git_branch or None)
     checkout = branch
     if commit_hash is not None:
