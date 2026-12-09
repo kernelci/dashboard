@@ -48,8 +48,8 @@ def _missing_hash_b(**kwargs):
     from kernelCI_app.typeModels.treeDetails import TreeNotFoundResponse
 
     if kwargs.get("commit_hash") == "b" * 40:
-        return TreeNotFoundResponse(error="Commit not found", resource="commit")
-    return None
+        return None, TreeNotFoundResponse(error="Commit not found", resource="commit")
+    return kwargs["commit_hash"], None
 
 
 class TestOneSidedParents(SimpleTestCase):
@@ -65,16 +65,10 @@ class TestOneSidedParents(SimpleTestCase):
         )
 
     @patch(
-        "kernelCI_app.views.treeCompareView.get_commit_hash",
-        side_effect=lambda **kwargs: (
-            None if kwargs["commit"] == "b" * 40 else kwargs["commit"]
-        ),
-    )
-    @patch(
-        "kernelCI_app.helpers.errorHandling.get_tree_not_found",
+        "kernelCI_app.views.treeCompareView.resolve_checkout",
         side_effect=_missing_hash_b,
     )
-    def test_compare_checks_both_commits_before_the_diff(self, missing, _hash):
+    def test_compare_checks_both_commits_before_the_diff(self, _resolve):
         from kernelCI_app.views.treeCompareBuildsView import TreeCompareBuildsView
         from kernelCI_app.views.treeCompareView import TreeCompareView
         from kernelCI_app.views.treeDetailsCompareView import TreeDetailsBootsCompare

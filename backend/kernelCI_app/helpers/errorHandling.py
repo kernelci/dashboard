@@ -38,6 +38,7 @@ def missing_tree(
     git_branch: Optional[str],
     commit_hash: Optional[str],
     git_url: Optional[str] = None,
+    apply_git_url: bool = False,
 ) -> Optional[Response]:
     not_found = get_tree_not_found(
         origin=origin,
@@ -45,6 +46,7 @@ def missing_tree(
         git_branch=git_branch,
         commit_hash=commit_hash,
         git_url=git_url,
+        apply_git_url=apply_git_url,
     )
     if not_found is None:
         return None

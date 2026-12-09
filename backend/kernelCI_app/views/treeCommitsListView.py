@@ -52,6 +52,7 @@ class TreeCommitsListView(APIView):
                 git_branch=git_branch,
                 commit_hash=None,
                 git_url=query_params.git_url,
+                apply_git_url=True,
             )
             if missing is not None:
                 return missing

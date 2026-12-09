@@ -24,6 +24,49 @@ if TYPE_CHECKING:
     from kernelCI_app.helpers.filters import FilterParams
 
 
+def resolve_checkout(
+    *,
+    origin: str,
+    tree_name: Optional[str],
+    git_branch: Optional[str],
+    commit_hash: Optional[str],
+    git_url: Optional[str] = None,
+    apply_git_url: bool = False,
+) -> tuple[Optional[str], Optional[TreeNotFoundResponse]]:
+    """The commit hash, or which of tree, branch, and commit is missing.
+
+    A tree name and branch skip `git_url`, matching the details queries. Pass
+    `apply_git_url` when the query itself filters on the URL.
+    """
+    tree = Checkouts.objects.filter(origin=origin)
+    if tree_name:
+        tree = tree.filter(tree_name=tree_name)
+    if apply_git_url and git_url:
+        tree = tree.filter(git_repository_url=git_url)
+    elif not (tree_name and git_branch):
+        tree = tree.filter(git_repository_url=git_url or None)
+    branch = tree.filter(git_repository_branch=git_branch or None)
+    checkout = branch
+    if commit_hash is not None:
+        checkout = checkout.filter(
+            Q(git_commit_hash=commit_hash) | Q(git_commit_tags__contains=[commit_hash])
+        )
+    found = checkout.values_list("git_commit_hash", flat=True).first()
+    if found is not None:
+        return found, None
+    if not tree.exists():
+        return None, TreeNotFoundResponse(
+            error=ClientStrings.TREE_NOT_FOUND, resource="tree"
+        )
+    if not branch.exists():
+        return None, TreeNotFoundResponse(
+            error=ClientStrings.TREE_BRANCH_NOT_FOUND, resource="branch"
+        )
+    return None, TreeNotFoundResponse(
+        error=ClientStrings.TREE_COMMIT_NOT_FOUND, resource="commit"
+    )
+
+
 def get_tree_not_found(
     *,
     origin: str,
@@ -31,52 +74,22 @@ def get_tree_not_found(
     git_branch: Optional[str],
     commit_hash: Optional[str],
     git_url: Optional[str] = None,
+    apply_git_url: bool = False,
 ) -> Optional[TreeNotFoundResponse]:
     """Diagnose an empty lookup without confusing missing results with a missing checkout.
 
     Call only after the normal lookup fails, so successful requests do no extra work.
     Result filters deliberately do not participate in existence checks.
     """
-    tree = Checkouts.objects.filter(origin=origin)
-    if tree_name:
-        tree = tree.filter(tree_name=tree_name)
-    if git_url:
-        tree = tree.filter(git_repository_url=git_url)
-    elif not (tree_name and git_branch):
-        tree = tree.filter(git_repository_url=None)
-    branch = tree.filter(git_repository_branch=git_branch or None)
-    checkout = branch
-    if commit_hash is not None:
-        checkout = checkout.filter(
-            Q(git_commit_hash=commit_hash) | Q(git_commit_tags__contains=[commit_hash])
-        )
-    if checkout.exists():
-        return None
-    if not tree.exists():
-        return TreeNotFoundResponse(error=ClientStrings.TREE_NOT_FOUND, resource="tree")
-    if not branch.exists():
-        return TreeNotFoundResponse(
-            error=ClientStrings.TREE_BRANCH_NOT_FOUND, resource="branch"
-        )
-    return TreeNotFoundResponse(
-        error=ClientStrings.TREE_COMMIT_NOT_FOUND, resource="commit"
+    _, missing = resolve_checkout(
+        origin=origin,
+        tree_name=tree_name,
+        git_branch=git_branch,
+        commit_hash=commit_hash,
+        git_url=git_url,
+        apply_git_url=apply_git_url,
     )
-
-
-def get_commit_hash(
-    *, origin: str, tree_name: str, git_branch: str, commit: str
-) -> Optional[str]:
-    """The commit hash for `commit`, which may be a hash or a tag on that branch."""
-    return (
-        Checkouts.objects.filter(
-            Q(git_commit_hash=commit) | Q(git_commit_tags__contains=[commit]),
-            origin=origin,
-            tree_name=tree_name,
-            git_repository_branch=git_branch,
-        )
-        .values_list("git_commit_hash", flat=True)
-        .first()
-    )
+    return missing
 
 
 def _get_tree_listing_count_clause() -> str:
