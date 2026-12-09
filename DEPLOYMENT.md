@@ -299,6 +299,7 @@ compose files on the host match that release. The host clone is `--depth 1 --bra
 already running on the host. See [Ingester deployment](#ingester-deployment).
 - [staging-db.yaml](.github/workflows/staging-db.yaml) deploys the kcidb-ng stack on the
 database host, which is a different deployment from the one described here.
+- On rollback to an image that still reads `notifications.sqlite3`, leave notification cron off. Deliveries after the PostgreSQL switch are not in that file.
 
 ---
 

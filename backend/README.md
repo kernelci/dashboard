@@ -89,7 +89,7 @@ We have a couple of useful scripts:
 
 * [migrate-app-db.sh](./migrate-app-db.sh) will create and apply migrations for the main app, including the notification tables. This does not run automatically outside Docker, in order to avoid potential problems. Be aware that *if* you have write permissions to the production database it will be changed, so double check that you are connected to the right one (but usually developers won't have write access to the production database anyway).
 
-Notification history lives in PostgreSQL (`notifications_checkout` and `notifications_issue`). An existing deploy that still has `notifications.sqlite3` under `BACKEND_VOLUME_DIR` copies that file in on startup with `import_notification_sqlite`. You can run the same command by hand. A second run does not insert rows that are already stored.
+Notification history lives in PostgreSQL (`notifications_checkout` and `notifications_issue`). An existing deploy that still has `notifications.sqlite3` under `BACKEND_VOLUME_DIR` copies that file in on startup with `import_notification_sqlite`. You can run the same command by hand. A second run does not insert rows that are already stored. On rollback to an image that still reads that file, leave notification cron off.
 
 It is important to note that Django automatically creates migrations based on changes to the models when running the first command of the scripts above. You can edit the migrations manually, and you can also run the commands by hand if you want more control over it.
 
