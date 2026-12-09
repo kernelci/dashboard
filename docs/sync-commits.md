@@ -82,6 +82,14 @@ to the mirror. The next ingest does `rev-list --remotes` with each stored tip as
 stdin (git's `--not --stdin` does not exclude stdin lines).
 Fetch-only does not touch that file.
 
+When `sync_commit_mirror` finishes (including a failed run, and `--dry-run`),
+it writes `GIT_MIRROR_DIR/mirror-size-bytes`: the apparent size of the mirror
+in bytes. The write is a temp file in that directory, `fsync`, then replace.
+With `PROMETHEUS_METRICS_ENABLED=true`, the metrics process exposes
+`git_mirror_size_bytes` and `git_mirror_size_mtime_seconds` (Unix mtime of
+that file). Prometheus alerts `GitMirrorSizeHigh` when the size stays above
+10 GiB for 30 minutes. The series stay absent until the first completed fetch.
+
 ### Recreate the volume
 
 A pack that slipped in unfiltered stays until the volume is wiped.
@@ -170,8 +178,8 @@ not ask the promisor remote to send them back. The commits that remain
 reachable are parsed again. Existing rows are left alone.
 
 `sync_commit_gc` runs `git gc --prune=now` with `repack.writeBitmaps=false`.
-Git's own repack progress is written straight to the terminal.
-A bare repo writes a bitmap by
+Git's own repack progress is written straight to the terminal, and
+`mirror-size-bytes` is rewritten afterwards. A bare repo writes a bitmap by
 default, and a bitmap requires every reachable object. `--filter=tree:0`
 omits trees and blobs, so the bitmap step aborts after the new pack is
 written and the mirror grows. The mirror config sets the same option. It
