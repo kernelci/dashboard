@@ -465,6 +465,8 @@ class TestTreeCommitsHistoryList(SimpleTestCase):
         for name, value in (
             ("filter_test.duration_[gte]", "1"),
             ("filter_test.hardware", "fsl,imx8mp-evk"),
+            ("filter_test.issue", "redhat:issue_2504,1774431662"),
+            ("filter_boot.issue", "Uncategorized"),
         ):
             with self.subTest(filter=name):
                 mock_aggregated.reset_mock()
@@ -483,6 +485,22 @@ class TestTreeCommitsHistoryList(SimpleTestCase):
                 self.assertEqual(response.status_code, 200)
                 self.mock_rollup.assert_not_called()
                 mock_aggregated.assert_called_once()
+
+        mock_aggregated.reset_mock()
+        self.mock_rollup.reset_mock()
+        request = self.factory.get(
+            self.url,
+            {
+                "origin": "maestro",
+                "commit_hashes": "abc123",
+                "types": "tests",
+                "filter_build.issue": "redhat:issue_1,1",
+            },
+        )
+        response = self.view.get(request)
+        self.assertEqual(response.status_code, 200)
+        self.mock_rollup.assert_called_once()
+        mock_aggregated.assert_not_called()
 
     @patch(
         "kernelCI_app.views.treeCommitsHistory.get_tree_commit_history_hashes_aggregated"

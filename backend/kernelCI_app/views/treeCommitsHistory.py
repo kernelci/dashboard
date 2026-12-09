@@ -771,8 +771,9 @@ class TreeCommitsHistoryList(BaseTreeCommitsHistory):
             )
 
         test_types = [t for t in include_types if t != "builds"]
-        # tree_tests_rollup has no build id, duration, full path, or lab id, and
-        # keeps only the first compatible as hardware_key.
+        # tree_tests_rollup has no build id, duration, full path, or lab id,
+        # keeps only the first compatible as hardware_key, and only the first
+        # incident. A later incident filter has to read tests.
         needs_raw_tests = (
             self.builds_related_to_filtered_tests_only
             or self.filterHardware
@@ -780,6 +781,8 @@ class TreeCommitsHistoryList(BaseTreeCommitsHistory):
             or self.filterBootPath
             or self.filterParams.filter_labs["boot"]
             or self.filterParams.filter_labs["test"]
+            or self.filterParams.filterIssues["boot"]
+            or self.filterParams.filterIssues["test"]
             or any(
                 value is not None
                 for value in (
