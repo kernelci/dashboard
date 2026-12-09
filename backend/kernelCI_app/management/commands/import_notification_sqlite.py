@@ -6,6 +6,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
+from kernelCI_app.helpers.system import get_running_instance
 from kernelCI_cache.models import NotificationsCheckout, NotificationsIssue
 
 
@@ -38,6 +39,12 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        if get_running_instance() == "staging":
+            self.stdout.write(
+                "This command only runs on production or dev environments."
+            )
+            return
+
         path = options["path"] or (
             Path(settings.BACKEND_VOLUME_DIR) / "notifications.sqlite3"
         )
