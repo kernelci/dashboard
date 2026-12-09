@@ -12,3 +12,7 @@ def recompute_runs_as_dev(monkeypatch):
         "kernelCI_app.management.commands.recompute_lab_daily.get_running_instance",
         lambda: None,
     )
+    monkeypatch.setattr(
+        "kernelCI_app.management.commands.prune_db.get_running_instance",
+        lambda: None,
+    )

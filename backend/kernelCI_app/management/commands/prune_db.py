@@ -16,6 +16,7 @@ Also prunes hardware_daily_* by checkout_day (same age). Other derived tables
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connections
 
+from kernelCI_app.helpers.system import get_running_instance
 from kernelCI_app.management.commands.helpers.intervals import parse_interval
 
 PRUNABLE_TABLES = ("checkouts", "builds", "tests")
@@ -84,6 +85,10 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        if get_running_instance() == "staging":
+            print("This command only runs on production or dev environments.")
+            return
+
         try:
             cutoff = parse_interval(options["older_than"])
         except ValueError as e:
