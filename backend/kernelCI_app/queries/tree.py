@@ -63,6 +63,22 @@ def get_tree_not_found(
     )
 
 
+def get_commit_hash(
+    *, origin: str, tree_name: str, git_branch: str, commit: str
+) -> Optional[str]:
+    """The commit hash for `commit`, which may be a hash or a tag on that branch."""
+    return (
+        Checkouts.objects.filter(
+            Q(git_commit_hash=commit) | Q(git_commit_tags__contains=[commit]),
+            origin=origin,
+            tree_name=tree_name,
+            git_repository_branch=git_branch,
+        )
+        .values_list("git_commit_hash", flat=True)
+        .first()
+    )
+
+
 def _get_tree_listing_count_clause() -> str:
     build_count_clause = """
         COUNT(DISTINCT CASE WHEN (builds.status = 'PASS' AND builds.id NOT LIKE 'maestro:dummy_%%')

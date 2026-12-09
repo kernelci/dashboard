@@ -164,3 +164,20 @@ def test_commits_with_unknown_url_is_missing_tree():
     )
     assert response.status_code == 404
     assert response.json()["resource"] == "tree"
+
+
+def test_compare_resolves_a_tag_to_its_commit(checkout):
+    Builds.objects.create(
+        id="compare-build",
+        checkout=checkout,
+        origin="maestro",
+        config_name="defconfig",
+        status="PASS",
+    )
+    response = APIClient().get(
+        "/api/tree/stable/linux-6.1.y/compare",
+        {"origin": "maestro", "hash_a": "v6.1", "hash_b": HASH},
+    )
+    assert response.status_code == 200
+    builds = response.json()["summary"]["builds"]
+    assert builds["sideA"] == builds["sideB"]

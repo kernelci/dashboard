@@ -17,7 +17,7 @@ from kernelCI_app.typeModels.commonOpenApiParameters import (
 )
 from kernelCI_app.typeModels.treeCompare import TreeCompareQueryParameters
 from kernelCI_app.typeModels.treeDetails import TreeCompareBootsTestsResponse
-from kernelCI_app.views.treeCompareView import _missing_compare
+from kernelCI_app.views.treeCompareView import _resolve_compare
 
 
 class BaseTreeDetailsCompare(APIView):
@@ -46,7 +46,7 @@ class BaseTreeDetailsCompare(APIView):
                 error_message="hash_a and hash_b are required",
             )
 
-        missing = _missing_compare(
+        missing, params.hash_a, params.hash_b = _resolve_compare(
             origin=params.origin,
             tree_name=tree_name,
             git_branch=git_branch,

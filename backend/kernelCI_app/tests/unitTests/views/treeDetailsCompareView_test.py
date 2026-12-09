@@ -22,6 +22,12 @@ class TestTreeDetailsCompareView(SimpleTestCase):
         )
         self.not_found.start()
         self.addCleanup(self.not_found.stop)
+        self.commit_hash = patch(
+            "kernelCI_app.views.treeCompareView.get_commit_hash",
+            side_effect=lambda **kwargs: kwargs["commit"],
+        )
+        self.commit_hash.start()
+        self.addCleanup(self.commit_hash.stop)
 
     def _diff_row(
         self,

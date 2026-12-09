@@ -65,10 +65,16 @@ class TestOneSidedParents(SimpleTestCase):
         )
 
     @patch(
+        "kernelCI_app.views.treeCompareView.get_commit_hash",
+        side_effect=lambda **kwargs: (
+            None if kwargs["commit"] == "b" * 40 else kwargs["commit"]
+        ),
+    )
+    @patch(
         "kernelCI_app.helpers.errorHandling.get_tree_not_found",
         side_effect=_missing_hash_b,
     )
-    def test_compare_checks_both_commits_before_the_diff(self, missing):
+    def test_compare_checks_both_commits_before_the_diff(self, missing, _hash):
         from kernelCI_app.views.treeCompareBuildsView import TreeCompareBuildsView
         from kernelCI_app.views.treeCompareView import TreeCompareView
         from kernelCI_app.views.treeDetailsCompareView import TreeDetailsBootsCompare
