@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 from kernelCI_app.constants.general import DEFAULT_ORIGIN
 from kernelCI_app.helpers.errorHandling import (
     create_api_error_response,
-    missing_tree,
+    missing_resource,
 )
 from kernelCI_app.helpers.treeCompare import (
     _HashAccumulator,
@@ -19,12 +19,12 @@ from kernelCI_app.helpers.treeCompare import (
     process_rollup_rows,
 )
 from kernelCI_app.queries.tree import (
-    get_commit_hash,
     get_tree_compare_boots_change_counts,
     get_tree_compare_builds,
     get_tree_compare_builds_change_counts,
     get_tree_compare_rollup,
     get_tree_compare_tests_change_counts,
+    resolve_checkout,
 )
 from kernelCI_app.typeModels.commonOpenApiParameters import (
     GIT_BRANCH_PATH_PARAM,
@@ -37,27 +37,21 @@ from kernelCI_app.typeModels.treeCompare import (
 
 
 def _resolve_compare(*, origin, tree_name, git_branch, hash_a, hash_b):
-    """Return a missing response, or both sides as commit hashes.
-
-    The compare queries match `git_commit_hash` only, so a tag is resolved first.
-    """
+    """Return a missing response, or both sides as commit hashes."""
     resolved = []
     for commit, which in ((hash_a, "hash_a"), (hash_b, "hash_b")):
-        commit_hash = get_commit_hash(
-            origin=origin, tree_name=tree_name, git_branch=git_branch, commit=commit
+        found, not_found = resolve_checkout(
+            origin=origin,
+            tree_name=tree_name,
+            git_branch=git_branch,
+            commit_hash=commit,
         )
-        if commit_hash is None:
-            missing = missing_tree(
-                origin=origin,
-                tree_name=tree_name,
-                git_branch=git_branch,
-                commit_hash=commit,
-            )
-            if missing is not None:
-                if missing.data.get("resource") == "commit":
-                    missing.data["hash"] = which
-                return missing, hash_a, hash_b
-        resolved.append(commit_hash or commit)
+        if not_found is not None:
+            missing = missing_resource(not_found.model_dump())
+            if missing.data.get("resource") == "commit":
+                missing.data["hash"] = which
+            return missing, hash_a, hash_b
+        resolved.append(found)
     return None, *resolved
 
 
