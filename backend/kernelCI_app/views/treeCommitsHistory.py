@@ -808,10 +808,13 @@ class TreeCommitsHistoryList(BaseTreeCommitsHistory):
             for status, field in ROLLUP_STATUS_FIELDS.items()
             if row[field]
         ]
-        with_rollup = {row["git_commit_hash"] for row in rollup}
-        missing = [h for h in commit_hashes if h not in with_rollup]
-        if missing:
-            rows += aggregated(missing, test_types)
+        covered = {"boots": set(), "tests": set()}
+        for row in rollup:
+            covered["boots" if row["is_boot"] else "tests"].add(row["git_commit_hash"])
+        for test_type in test_types:
+            missing = [h for h in commit_hashes if h not in covered[test_type]]
+            if missing:
+                rows += aggregated(missing, [test_type])
         if "builds" in include_types:
             rows += aggregated(commit_hashes, ["builds"])
         return rows

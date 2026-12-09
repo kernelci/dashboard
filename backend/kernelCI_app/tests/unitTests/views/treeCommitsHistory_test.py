@@ -319,7 +319,12 @@ class TestTreeCommitsHistoryList(SimpleTestCase):
         patcher = patch(
             "kernelCI_app.views.treeCommitsHistory.get_tree_commits_history_rollup",
             side_effect=lambda commit_hashes, **_: [
-                _rollup_row(commit_hash) for commit_hash in commit_hashes
+                row
+                for commit_hash in commit_hashes
+                for row in (
+                    _rollup_row(commit_hash),
+                    _rollup_row(commit_hash, is_boot=True, is_test=False),
+                )
             ],
         )
         self.mock_rollup = patcher.start()
@@ -419,6 +424,37 @@ class TestTreeCommitsHistoryList(SimpleTestCase):
         self.assertEqual(response.data[1]["tests"]["pass"], 7)
         mock_aggregated.assert_called_once()
         self.assertEqual(mock_aggregated.call_args.kwargs["commit_hashes"], ["def456"])
+
+    @patch(
+        "kernelCI_app.views.treeCommitsHistory.get_tree_commit_history_hashes_aggregated"
+    )
+    def test_boot_only_rollup_fetches_tests_from_aggregated_query(
+        self, mock_aggregated
+    ):
+        self.mock_rollup.side_effect = None
+        self.mock_rollup.return_value = [
+            _rollup_row("abc123", is_boot=True, is_test=False, pass_tests=4)
+        ]
+        mock_aggregated.return_value = [
+            {**_rollup_row("abc123"), "count": 9, "status": "PASS"}
+        ]
+
+        request = self.factory.get(
+            self.url,
+            {
+                "origin": "maestro",
+                "commit_hashes": "abc123",
+                "types": "tests",
+            },
+        )
+
+        response = self.view.get(request)
+
+        self.assertEqual(response.data[0]["tests"]["pass"], 9)
+        self.assertEqual(response.data[0]["boots"]["pass"], 0)
+        mock_aggregated.assert_called_once()
+        self.assertEqual(mock_aggregated.call_args.kwargs["commit_hashes"], ["abc123"])
+        self.assertEqual(mock_aggregated.call_args.kwargs["include_types"], ["tests"])
 
     @patch(
         "kernelCI_app.views.treeCommitsHistory.get_tree_commit_history_hashes_aggregated"
