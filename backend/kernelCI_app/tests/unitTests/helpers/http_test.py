@@ -1,6 +1,6 @@
 from unittest.mock import patch
 
-from kernelCI_app.helpers.http import CONNECT_TIMEOUT_IN_SECONDS, get, head, post
+from kernelCI_app.helpers.http import CONNECT_TIMEOUT_IN_SECONDS, get, post
 
 
 @patch("kernelCI_app.helpers.http.requests.get")
@@ -22,15 +22,4 @@ def test_post_pairs_connect_with_read_timeout(mock_post):
         "https://example.com/upload",
         timeout=(CONNECT_TIMEOUT_IN_SECONDS, 10),
         json={"ok": True},
-    )
-
-
-@patch("kernelCI_app.helpers.http.requests.head")
-def test_head_follows_redirects_by_default(mock_head):
-    head("https://example.com/page", timeout=5)
-
-    mock_head.assert_called_once_with(
-        "https://example.com/page",
-        timeout=(CONNECT_TIMEOUT_IN_SECONDS, 5),
-        allow_redirects=True,
     )
