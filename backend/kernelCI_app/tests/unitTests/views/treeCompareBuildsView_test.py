@@ -65,6 +65,12 @@ class TestTreeCompareBuildsView(SimpleTestCase):
         )
         self.not_found.start()
         self.addCleanup(self.not_found.stop)
+        self.commit_hash = patch(
+            "kernelCI_app.views.treeCompareView.get_commit_hash",
+            side_effect=lambda **kwargs: kwargs["commit"],
+        )
+        self.commit_hash.start()
+        self.addCleanup(self.commit_hash.stop)
 
     @patch("kernelCI_app.views.treeCompareBuildsView.get_tree_compare_builds_diff")
     def test_get_returns_builds_payload(self, mock_builds):

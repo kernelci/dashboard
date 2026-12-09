@@ -19,6 +19,7 @@ from kernelCI_app.helpers.treeCompare import (
     process_rollup_rows,
 )
 from kernelCI_app.queries.tree import (
+    get_commit_hash,
     get_tree_compare_boots_change_counts,
     get_tree_compare_builds,
     get_tree_compare_builds_change_counts,
@@ -35,20 +36,29 @@ from kernelCI_app.typeModels.treeCompare import (
 )
 
 
-def _missing_compare(*, origin, tree_name, git_branch, hash_a, hash_b):
-    for commit_hash, which in ((hash_a, "hash_a"), (hash_b, "hash_b")):
-        missing = missing_tree(
-            origin=origin,
-            tree_name=tree_name,
-            git_branch=git_branch,
-            commit_hash=commit_hash,
+def _resolve_compare(*, origin, tree_name, git_branch, hash_a, hash_b):
+    """Return a missing response, or both sides as commit hashes.
+
+    The compare queries match `git_commit_hash` only, so a tag is resolved first.
+    """
+    resolved = []
+    for commit, which in ((hash_a, "hash_a"), (hash_b, "hash_b")):
+        commit_hash = get_commit_hash(
+            origin=origin, tree_name=tree_name, git_branch=git_branch, commit=commit
         )
-        if missing is None:
-            continue
-        if missing.data.get("resource") == "commit":
-            missing.data["hash"] = which
-        return missing
-    return None
+        if commit_hash is None:
+            missing = missing_tree(
+                origin=origin,
+                tree_name=tree_name,
+                git_branch=git_branch,
+                commit_hash=commit,
+            )
+            if missing is not None:
+                if missing.data.get("resource") == "commit":
+                    missing.data["hash"] = which
+                return missing, hash_a, hash_b
+        resolved.append(commit_hash or commit)
+    return None, *resolved
 
 
 class TreeCompareView(APIView):
@@ -99,7 +109,7 @@ class TreeCompareView(APIView):
                 error_message="hash_a and hash_b are required",
             )
 
-        missing = _missing_compare(
+        missing, query_params.hash_a, query_params.hash_b = _resolve_compare(
             origin=query_params.origin,
             tree_name=tree_name,
             git_branch=git_branch,
