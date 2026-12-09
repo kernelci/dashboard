@@ -88,6 +88,8 @@ If those tables must stay consistent, plan separate cleanup or accept stale refe
 ## Notes
 
 - Deletion is batched and child-first (`tests`, then `builds`, then `checkouts`) to avoid orphans within the pruned set.
-- Each batch commits separately to keep locks short.
+- The dry run counts matching rows directly. A broad cutoff can still require a full scan of the tests table.
+- Before deletion, PostgreSQL snapshots the raw IDs in session cursors. A large backlog can use temporary disk space. The command reads each cursor one batch at a time and deletes by primary key.
+- Each batch commits separately. The command pauses for 100 ms after each batch and caps each lock wait at two seconds. A shorter database lock timeout takes precedence. If a lock wait times out, the command stops. Earlier batches stay committed. Rerun the same command once the conflicting transaction finishes.
 - `--origins` scopes the age filter only. Cascade deletions do not re-check the child's origin.
 - By default, builds and tests referenced by `incidents` are not pruned, and their parent checkouts are kept too. Use `--skip-issue-protection` to delete them anyway (incident rows are not removed by this command).
