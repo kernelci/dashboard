@@ -1,10 +1,12 @@
 """Integration tests for the prune_db management command."""
 
+from contextlib import closing
 from io import StringIO
 
 import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.db import OperationalError, connection, transaction
 from django.utils import timezone
 
 from kernelCI_app.models import (
@@ -129,13 +131,15 @@ def test_remove_old_only():
     assert not Tests.objects.filter(id=old_test.id).exists()
 
 
-@pytest.mark.django_db
+@pytest.mark.django_db(transaction=True)
 def test_dry_run_no_deletion():
     checkout = CheckoutFactory(field_timestamp=_days_ago(30))
     build = BuildFactory(checkout=checkout, field_timestamp=_days_ago(30))
     test = TestFactory(build=build, field_timestamp=_days_ago(30))
 
-    output = _prune(dry_run=True)
+    with transaction.atomic(), connection.cursor() as cursor:
+        cursor.execute("SET TRANSACTION READ ONLY")
+        output = _prune(dry_run=True)
 
     assert "DRY RUN" in output
     for label in ("checkouts", "builds", "tests", "total"):
@@ -356,4 +360,51 @@ def test_skip_issue_protection_deletes_linked_rows():
 
     assert not Checkouts.objects.filter(id=checkout.id).exists()
     assert not Builds.objects.filter(id=build.id).exists()
+    assert not Tests.objects.filter(id=test.id).exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_delete_does_not_end_prune():
+    build = BuildFactory()
+    TestFactory.create_batch(3, build=build, field_timestamp=_days_ago(30))
+    removed = []
+
+    # Another session deletes the entire first batch after candidate selection.
+    def delete_first_batch(execute, sql, params, many, context):
+        if not removed and sql.startswith('DELETE FROM "tests"'):
+            with closing(connection.copy()) as other, other.cursor() as cursor:
+                cursor.execute(sql, params)
+                removed.append(cursor.rowcount)
+        return execute(sql, params, many, context)
+
+    with connection.execute_wrapper(delete_first_batch):
+        output = _prune(tables=["tests"], batch_size=1, yes=True)
+
+    assert removed == [1]
+    assert "Successfully pruned 2 rows" in output
+    assert not Tests.objects.filter(build=build).exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_locked_batch_aborts_and_can_be_retried():
+    test = TestFactory(field_timestamp=_days_ago(30))
+
+    with closing(connection.copy()) as locker:
+        locker.set_autocommit(False)
+        with locker.cursor() as cursor:
+            # Release the test lock even if the command regresses to an unlimited wait.
+            cursor.execute("SET LOCAL idle_in_transaction_session_timeout = '10s'")
+            cursor.execute("SELECT id FROM tests WHERE id = %s FOR UPDATE", [test.id])
+
+        with connection.cursor() as cursor:
+            cursor.execute("SHOW lock_timeout")
+            previous_timeout = cursor.fetchone()[0]
+            with pytest.raises(OperationalError) as error:
+                _prune(tables=["tests"], yes=True)
+            assert error.value.__cause__.sqlstate == "55P03"
+            cursor.execute("SHOW lock_timeout")
+            assert cursor.fetchone()[0] == previous_timeout
+
+    assert Tests.objects.filter(id=test.id).exists()
+    _prune(tables=["tests"], yes=True)
     assert not Tests.objects.filter(id=test.id).exists()

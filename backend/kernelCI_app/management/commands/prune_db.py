@@ -13,6 +13,9 @@ Also prunes hardware_daily_* by checkout_day (same age). Other derived tables
 (tree_tests_rollup, hardware_status, latest_checkout) are left untouched.
 """
 
+from contextlib import ExitStack
+from time import sleep
+
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connections
 
@@ -22,6 +25,8 @@ from kernelCI_app.management.commands.helpers.intervals import parse_interval
 PRUNABLE_TABLES = ("checkouts", "builds", "tests")
 HARDWARE_DAILY_TABLES = ("hardware_daily_builds", "hardware_daily_tests")
 VALID_TABLES = PRUNABLE_TABLES + HARDWARE_DAILY_TABLES
+BATCH_PAUSE_SECONDS = 0.1
+LOCK_TIMEOUT_MS = 2000
 
 
 def format_count_table(counts):
@@ -125,20 +130,39 @@ class Command(BaseCommand):
         where_clauses = self._build_where_clauses(
             origins_condition, protect_incidents, selected_tables
         )
-        temp_tables = {t: f"prune_{t}" for t in selected_tables}
 
         with connections["default"].cursor() as cursor:
-            try:
-                # Snapshot ids while parents still exist, so child predicates can
-                # resolve them. Do all tables before deleting anything.
-                for table in selected_tables:
-                    self._materialize(
-                        cursor, table, temp_tables[table], where_clauses[table], params
+            with ExitStack() as cleanup:
+                # Bound lock waits while respecting a tighter operator setting.
+                cursor.execute(
+                    "SELECT setting::int FROM pg_settings WHERE name = 'lock_timeout'"
+                )
+                previous_timeout = cursor.fetchone()[0]
+                if not previous_timeout or previous_timeout > LOCK_TIMEOUT_MS:
+                    set_timeout = "SELECT set_config('lock_timeout', %s, false)"
+                    cursor.execute(set_timeout, [f"{LOCK_TIMEOUT_MS}ms"])
+                    cleanup.callback(
+                        cursor.execute, set_timeout, [f"{previous_timeout}ms"]
                     )
 
-                counts = {
-                    t: self._count(cursor, temp_tables[t]) for t in selected_tables
-                }
+                counts = {}
+                for table in selected_tables:
+                    source = f'FROM "{table}" WHERE {where_clauses[table]}'
+                    if dry_run:
+                        cursor.execute(f"SELECT COUNT(*) {source}", params)
+                        counts[table] = cursor.fetchone()[0]
+                    else:
+                        # WITH HOLD keeps the candidate IDs across batch commits
+                        # without holding a transaction open during confirmation.
+                        cursor.execute(
+                            f"DECLARE prune_{table} SCROLL CURSOR WITH HOLD FOR SELECT id {source}",
+                            params,
+                        )
+                        cleanup.callback(cursor.execute, f"CLOSE prune_{table}")
+                        cursor.execute(f"MOVE FORWARD ALL IN prune_{table}")
+                        counts[table] = cursor.rowcount
+                        cursor.execute(f"MOVE ABSOLUTE 0 IN prune_{table}")
+
                 counts |= {
                     t: self._count_hardware_daily(cursor, t, cutoff.date(), origins)
                     for t in selected_daily_tables
@@ -188,16 +212,11 @@ class Command(BaseCommand):
 
                 # Child-first: a crash must not leave orphans.
                 for table in reversed(selected_tables):
-                    deleted += self._batch_delete(
-                        cursor, table, temp_tables[table], options["batch_size"]
-                    )
+                    deleted += self._batch_delete(cursor, table, options["batch_size"])
 
                 self.stdout.write(
                     self.style.SUCCESS(f"Successfully pruned {deleted} rows.")
                 )
-            finally:
-                for temp_table in temp_tables.values():
-                    cursor.execute(f'DROP TABLE IF EXISTS "{temp_table}"')
 
     def _build_where_clauses(
         self, origins_condition, protect_incidents, selected_tables
@@ -250,35 +269,18 @@ class Command(BaseCommand):
             "tests": test_where,
         }
 
-    def _materialize(self, cursor, table, temp_table, where, params):
-        """Snapshot the doomed ids into a temp table so the nested predicate runs
-        once instead of per batch."""
-        cursor.execute(f'DROP TABLE IF EXISTS "{temp_table}"')
-        cursor.execute(
-            f'CREATE TEMP TABLE "{temp_table}" AS '
-            f'SELECT id FROM "{table}" WHERE {where}',
-            params,
-        )
-
-    def _count(self, cursor, temp_table):
-        cursor.execute(f'SELECT COUNT(*) FROM "{temp_table}"')
-        return cursor.fetchone()[0]
-
-    def _batch_delete(self, cursor, table, temp_table, batch_size):
-        sql = (
-            f"WITH batch AS ("
-            f'DELETE FROM "{temp_table}" WHERE id IN '
-            f'(SELECT id FROM "{temp_table}" LIMIT %(batch_size)s) RETURNING id'
-            f') DELETE FROM "{table}" WHERE id IN (SELECT id FROM batch)'
-        )
+    def _batch_delete(self, cursor, table, batch_size):
         deleted_total = 0
         while True:
-            cursor.execute(sql, {"batch_size": batch_size})
-            deleted = cursor.rowcount
-            if deleted == 0:
+            cursor.execute(f"FETCH FORWARD {batch_size} FROM prune_{table}")
+            ids = [row[0] for row in cursor.fetchall()]
+            if not ids:
                 break
+            cursor.execute(f'DELETE FROM "{table}" WHERE id = ANY(%s)', [ids])
+            deleted = cursor.rowcount
             deleted_total += deleted
             self.stdout.write(f"Deleted {table}(n={deleted}) total={deleted_total}")
+            sleep(BATCH_PAUSE_SECONDS)
         return deleted_total
 
     def _count_hardware_daily(self, cursor, table, cutoff_day, origins):
@@ -311,4 +313,5 @@ class Command(BaseCommand):
                 break
             deleted_total += deleted
             self.stdout.write(f"Deleted {table}(n={deleted}) total={deleted_total}")
+            sleep(BATCH_PAUSE_SECONDS)
         return deleted_total
