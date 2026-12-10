@@ -113,18 +113,26 @@ def send_discord_notification(
             return
         except requests.ConnectionError as e:
             if attempt == WEBHOOK_MAX_ATTEMPTS:
-                logger.error("Discord webhook request failed: %s", e, exc_info=True)
+                logger.error(
+                    "Discord webhook request failed: %s status=%s",
+                    type(e).__name__,
+                    getattr(e.response, "status_code", None),
+                )
                 return
 
             logger.warning(
                 "Discord webhook connection failed (attempt %s/%s): %s",
                 attempt,
                 WEBHOOK_MAX_ATTEMPTS,
-                e,
+                type(e).__name__,
             )
             time.sleep(WEBHOOK_RETRY_DELAY_IN_SECONDS)
         except requests.RequestException as e:
-            logger.error("Discord webhook request failed: %s", e, exc_info=True)
+            logger.error(
+                "Discord webhook request failed: %s status=%s",
+                type(e).__name__,
+                getattr(e.response, "status_code", None),
+            )
             return
 
     return

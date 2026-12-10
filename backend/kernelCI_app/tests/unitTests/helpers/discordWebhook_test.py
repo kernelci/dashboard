@@ -1,4 +1,4 @@
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import requests
 from kernelCI_app.helpers.discordWebhook import (
@@ -7,6 +7,9 @@ from kernelCI_app.helpers.discordWebhook import (
     send_discord_notification,
     validate_notification,
 )
+
+WEBHOOK_TOKEN = "secret-webhook-token"
+SECRET_WEBHOOK_URL = f"https://discord.com/api/webhooks/123/{WEBHOOK_TOKEN}"
 
 
 class TestValidateNotification:
@@ -220,15 +223,17 @@ class TestSendDiscordNotification:
         caplog,
     ):
         """Test send_discord_notification with HTTP error."""
-        mock_getenv.return_value = "https://discord.com/api/webhooks/test"
+        mock_getenv.return_value = SECRET_WEBHOOK_URL
         mock_post.return_value.raise_for_status.side_effect = requests.HTTPError(
-            "HTTP error"
+            f"500 Server Error: Internal Server Error for url: {SECRET_WEBHOOK_URL}",
+            response=MagicMock(status_code=500),
         )
 
         send_discord_notification(embeds=[{"title": "Test embed"}])
 
         mock_post.assert_called_once()
-        assert "Discord webhook request failed" in caplog.text
+        assert "Discord webhook request failed: HTTPError status=500" in caplog.text
+        assert WEBHOOK_TOKEN not in caplog.text
 
     @patch("kernelCI_app.helpers.discordWebhook.os.getenv")
     @patch("kernelCI_app.helpers.discordWebhook.http.post")
@@ -262,8 +267,10 @@ class TestSendDiscordNotification:
         caplog,
     ):
         """Test connection retries stop at the attempt limit."""
-        mock_getenv.return_value = "https://discord.com/api/webhooks/test"
-        mock_post.side_effect = requests.ConnectionError("Connection error")
+        mock_getenv.return_value = SECRET_WEBHOOK_URL
+        mock_post.side_effect = requests.ConnectionError(
+            f"Max retries exceeded with url: {SECRET_WEBHOOK_URL}"
+        )
 
         send_discord_notification(embeds=[{"title": "Test embed"}])
 
@@ -272,6 +279,7 @@ class TestSendDiscordNotification:
         assert "attempt 1/3" in caplog.text
         assert "attempt 2/3" in caplog.text
         assert "Discord webhook request failed" in caplog.text
+        assert WEBHOOK_TOKEN not in caplog.text
 
     @patch("kernelCI_app.helpers.discordWebhook.os.getenv")
     @patch("kernelCI_app.helpers.discordWebhook.http.post")

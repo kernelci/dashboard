@@ -41,13 +41,17 @@ def _ping_healthcheck(*, monitoring_id: str, status: PingStatus) -> None:
         response = http.get(monitoring_url, timeout=10)
         response.raise_for_status()
         log_message(
-            "Success at pinging healthcheck '%s' with monitoring_id '%s'"
-            % (monitoring_url, monitoring_id)
+            "Success at pinging healthcheck with monitoring_id '%s'" % monitoring_id
         )
     except requests.RequestException as e:
         log_message(
-            "ERROR: failed to ping healthcheck for monitoring_id='%s' and status='%s': %s"
-            % (monitoring_id, status, e)
+            "ERROR: failed to ping healthcheck for monitoring_id='%s' and status='%s': %s status=%s"
+            % (
+                monitoring_id,
+                status,
+                type(e).__name__,
+                getattr(e.response, "status_code", None),
+            )
         )
 
 
