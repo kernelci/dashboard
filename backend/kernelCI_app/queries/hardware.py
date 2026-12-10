@@ -806,18 +806,22 @@ def get_hardware_details_summary(
     )
     test_lab_sql, test_lab_params = test_side_lab_sql(boot_labs, test_labs)
 
-    # An OR of the platform field and the compatible array makes Postgres scan
-    # tests by start_time. Each side of the UNION can use its own index.
+    # tests.id IN (SELECT id ...) is re-executed once per build. MATERIALIZED
+    # runs the platform lookup once, and the join uses those rows directly.
     query = """
-            WITH platform_tests AS (
-                SELECT id
+            WITH platform_tests AS MATERIALIZED (
+                SELECT
+                    id, build_id, origin, status, path, start_time, duration, lab_id,
+                    environment_misc ->> 'platform' AS platform, environment_compatible
                 FROM tests
                 WHERE
                     start_time >= %(start_date)s
                     AND start_time <= %(end_date)s
                     AND environment_misc ->> 'platform' = %(platform)s
                 UNION
-                SELECT id
+                SELECT
+                    id, build_id, origin, status, path, start_time, duration, lab_id,
+                    environment_misc ->> 'platform' AS platform, environment_compatible
                 FROM tests
                 WHERE
                     start_time >= %(start_date)s
@@ -834,7 +838,7 @@ def get_hardware_details_summary(
                  array[builds.compiler, builds.architecture] AS compiler_arch,
                  builds.config_name,
                  bl.name AS lab,
-                 tests.environment_misc->>'platform' AS platform,
+                 tests.platform AS platform,
                  tests.environment_compatible,
                  checkouts.tree_name,
                  checkouts.git_repository_url,
@@ -849,7 +853,7 @@ def get_hardware_details_summary(
                 checkouts
             INNER JOIN builds ON
                 builds.checkout_id = checkouts.id
-            INNER JOIN tests ON
+            INNER JOIN platform_tests tests ON
                 tests.build_id = builds.id
             LEFT JOIN labs bl ON builds.lab_id = bl.id
             LEFT OUTER JOIN incidents ON
@@ -862,7 +866,6 @@ def get_hardware_details_summary(
                 AND builds.start_time <= %(end_date)s
                 AND tests.start_time >= %(start_date)s
                 AND tests.start_time <= %(end_date)s
-                AND tests.id IN (SELECT id FROM platform_tests)
                 AND (
                     checkouts.tree_name,
                     checkouts.git_repository_url,
@@ -883,7 +886,7 @@ def get_hardware_details_summary(
                  array[builds.compiler, builds.architecture] AS compiler_arch,
                  builds.config_name,
                  tl.name AS lab,
-                 tests.environment_misc->>'platform' AS platform,
+                 tests.platform AS platform,
                  tests.environment_compatible,
                  checkouts.tree_name,
                  checkouts.git_repository_url,
@@ -898,7 +901,7 @@ def get_hardware_details_summary(
                 checkouts
             INNER JOIN builds ON
                 builds.checkout_id = checkouts.id
-            INNER JOIN tests ON
+            INNER JOIN platform_tests tests ON
                 tests.build_id = builds.id
             LEFT JOIN labs tl ON tests.lab_id = tl.id
             LEFT OUTER JOIN incidents ON
@@ -906,7 +909,6 @@ def get_hardware_details_summary(
             WHERE
                 tests.start_time >= %(start_date)s
                 AND tests.start_time <= %(end_date)s
-                AND tests.id IN (SELECT id FROM platform_tests)
                 {test_origin_clause}
                 AND (
                     checkouts.tree_name,
