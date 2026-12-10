@@ -9,7 +9,10 @@ from rest_framework.views import APIView
 
 from kernelCI_app.constants.localization import ClientStrings
 from kernelCI_app.helpers.discordWebhook import send_discord_notification
-from kernelCI_app.helpers.errorHandling import create_api_error_response
+from kernelCI_app.helpers.errorHandling import (
+    create_api_error_response,
+    missing_tree,
+)
 from kernelCI_app.helpers.filters import (
     FilterParams,
 )
@@ -28,6 +31,8 @@ from kernelCI_app.typeModels.treeDetails import (
 
 
 class BaseTreeDetailsBuilds(APIView):
+    has_missing_resource = True
+
     def get(
         self,
         request: HttpRequest,
@@ -49,11 +54,24 @@ class BaseTreeDetailsBuilds(APIView):
         except ValidationError as e:
             return Response(data=e.json(), status=HTTPStatus.INTERNAL_SERVER_ERROR)
 
-        if response.get("error") == ClientStrings.TREE_BUILDS_NO_RESULTS:
+        error = response.get("error")
+        if error == ClientStrings.TREE_BUILDS_NO_RESULTS:
             notification = create_endpoint_notification(
                 message="Found checkout without builds", request=request
             )
             send_discord_notification(content=notification)
+            return Response({"builds": []})
+        elif error == ClientStrings.TREE_NO_RESULTS:
+            missing = missing_tree(
+                origin=origin,
+                tree_name=tree_name,
+                git_branch=git_branch,
+                commit_hash=commit_hash,
+                git_url=git_url,
+            )
+            if missing is not None:
+                return missing
+            return Response({"builds": []})
         return Response(response)
 
 

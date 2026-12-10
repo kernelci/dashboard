@@ -15,7 +15,10 @@ from rest_framework.views import APIView
 from kernelCI_app.constants.general import UNKNOWN_STRING
 from kernelCI_app.constants.hardwareDetails import make_tree_key
 from kernelCI_app.constants.localization import ClientStrings
-from kernelCI_app.helpers.errorHandling import create_api_error_response
+from kernelCI_app.helpers.errorHandling import (
+    create_api_error_response,
+    hardware_missing,
+)
 from kernelCI_app.helpers.filters import (
     FilterParams,
     is_filtered_out,
@@ -64,6 +67,8 @@ from kernelCI_app.typeModels.hardwareDetails import (
 # supported in this project
 @method_decorator(csrf_exempt, name="dispatch")
 class HardwareDetailsSummary(APIView):
+    has_missing_resource = True
+
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.origin: str = None
@@ -522,14 +527,6 @@ class HardwareDetailsSummary(APIView):
             )
         return None
 
-    def _get_error_response(
-        self, message: str, status_code: int = HTTPStatus.OK
-    ) -> Response:
-        return create_api_error_response(
-            error_message=message,
-            status_code=status_code,
-        )
-
     @extend_schema(
         parameters=[HARDWARE_ID_PATH_PARAM],
         responses=HardwareDetailsSummaryResponse,
@@ -551,66 +548,73 @@ class HardwareDetailsSummary(APIView):
             )
 
             if not tree_heads:
-                return self._get_error_response(ClientStrings.HARDWARE_NO_COMMITS)
-
-            filters: FilterParams = self.filters
-
-            selected_checkouts = self.select_commits_hashes(
-                tree_heads, self.selected_commits
-            )
-
-            summary: list[dict] = get_hardware_details_summary(
-                hardware_id=hardware_id,
-                checkouts=selected_checkouts,
-                start_datetime=self.start_datetime,
-                end_datetime=self.end_datetime,
-                test_origins=origins["test_origins"],
-                build_origins=origins["build_origins"],
-                build_labs=filters.filter_labs["build"],
-                boot_labs=filters.filter_labs["boot"],
-                test_labs=filters.filter_labs["test"],
-                builds_duration=(
-                    filters.filterBuildDurationMin,
-                    filters.filterBuildDurationMax,
-                ),
-                boots_duration=(
-                    filters.filterBootDurationMin,
-                    filters.filterBootDurationMax,
-                ),
-                tests_duration=(
-                    filters.filterTestDurationMin,
-                    filters.filterTestDurationMax,
-                ),
-            )
-
-            # TODO: necessary due to the fact we return filter info,
-            # a dedicated endpoint for filters is important
-            head_checkouts = self.select_commits_hashes(tree_heads)
-            duration_in_sql = any(
-                duration is not None
-                for duration in (
-                    filters.filterBuildDurationMin,
-                    filters.filterBuildDurationMax,
-                    filters.filterBootDurationMin,
-                    filters.filterBootDurationMax,
-                    filters.filterTestDurationMin,
-                    filters.filterTestDurationMax,
-                )
-            )
-            if selected_checkouts == head_checkouts and not duration_in_sql:
-                unfiltered_summary = summary
+                absence = hardware_missing(hardware_id)
+                if absence is not None:
+                    return absence
+                summary = []
+                unfiltered_summary = []
             else:
-                unfiltered_summary = get_hardware_details_summary(
+                filters: FilterParams = self.filters
+
+                selected_checkouts = self.select_commits_hashes(
+                    tree_heads, self.selected_commits
+                )
+
+                summary: list[dict] = get_hardware_details_summary(
                     hardware_id=hardware_id,
-                    checkouts=head_checkouts,
+                    checkouts=selected_checkouts,
                     start_datetime=self.start_datetime,
                     end_datetime=self.end_datetime,
                     test_origins=origins["test_origins"],
                     build_origins=origins["build_origins"],
+                    build_labs=filters.filter_labs["build"],
+                    boot_labs=filters.filter_labs["boot"],
+                    test_labs=filters.filter_labs["test"],
+                    builds_duration=(
+                        filters.filterBuildDurationMin,
+                        filters.filterBuildDurationMax,
+                    ),
+                    boots_duration=(
+                        filters.filterBootDurationMin,
+                        filters.filterBootDurationMax,
+                    ),
+                    tests_duration=(
+                        filters.filterTestDurationMin,
+                        filters.filterTestDurationMax,
+                    ),
                 )
 
-            if not unfiltered_summary:
-                return self._get_error_response(ClientStrings.HARDWARE_NOT_FOUND)
+                # TODO: necessary due to the fact we return filter info,
+                # a dedicated endpoint for filters is important
+                head_checkouts = self.select_commits_hashes(tree_heads)
+                duration_in_sql = any(
+                    duration is not None
+                    for duration in (
+                        filters.filterBuildDurationMin,
+                        filters.filterBuildDurationMax,
+                        filters.filterBootDurationMin,
+                        filters.filterBootDurationMax,
+                        filters.filterTestDurationMin,
+                        filters.filterTestDurationMax,
+                    )
+                )
+                if selected_checkouts == head_checkouts and not duration_in_sql:
+                    unfiltered_summary = summary
+                else:
+                    unfiltered_summary = get_hardware_details_summary(
+                        hardware_id=hardware_id,
+                        checkouts=head_checkouts,
+                        start_datetime=self.start_datetime,
+                        end_datetime=self.end_datetime,
+                        test_origins=origins["test_origins"],
+                        build_origins=origins["build_origins"],
+                    )
+
+                if not unfiltered_summary:
+                    absence = hardware_missing(hardware_id)
+                    if absence is not None:
+                        return absence
+                    unfiltered_summary = []
 
             builds_summary, boots_summary, tests_summary = self.aggregate_summaries(
                 summary, hardware_id

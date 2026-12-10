@@ -59,6 +59,12 @@ class TestTreeCompareBuildsView(SimpleTestCase):
         self.factory = APIRequestFactory()
         self.view = TreeCompareBuildsView.as_view()
         self.url = "/api/tree/linux/master/compare/builds"
+        self.resolved = patch(
+            "kernelCI_app.views.treeCompareView.resolve_checkout",
+            side_effect=lambda **kwargs: (kwargs["commit_hash"], None),
+        )
+        self.resolved.start()
+        self.addCleanup(self.resolved.stop)
 
     @patch("kernelCI_app.views.treeCompareBuildsView.get_tree_compare_builds_diff")
     def test_get_returns_builds_payload(self, mock_builds):

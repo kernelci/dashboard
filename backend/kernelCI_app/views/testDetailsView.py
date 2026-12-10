@@ -6,7 +6,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from kernelCI_app.constants.localization import ClientStrings
-from kernelCI_app.helpers.errorHandling import create_api_error_response
+from kernelCI_app.helpers.errorHandling import missing_resource
 from kernelCI_app.helpers.hardwareRegistry import get_first_hardware_registry
 from kernelCI_app.queries.test import get_test_details_data
 from kernelCI_app.typeModels.commonOpenApiParameters import TEST_ID_PATH_PARAM
@@ -16,6 +16,8 @@ from kernelCI_app.typeModels.testDetails import (
 
 
 class TestDetails(APIView):
+    has_missing_resource = True
+
     @extend_schema(
         parameters=[TEST_ID_PATH_PARAM],
         responses=TestDetailsResponse,
@@ -24,8 +26,9 @@ class TestDetails(APIView):
         response = get_test_details_data(test_id=test_id)
 
         if not response:
-            return create_api_error_response(
-                error_message=ClientStrings.TEST_NOT_FOUND, status_code=HTTPStatus.OK
+            return missing_resource(
+                {"error": ClientStrings.TEST_NOT_FOUND},
+                resource="test",
             )
 
         try:

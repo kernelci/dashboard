@@ -156,6 +156,12 @@ class TestTreeCompareView(SimpleTestCase):
         self.factory = APIRequestFactory()
         self.view = TreeCompareView.as_view()
         self.url = "/api/tree/linux/master/compare"
+        self.resolved = patch(
+            "kernelCI_app.views.treeCompareView.resolve_checkout",
+            side_effect=lambda **kwargs: (kwargs["commit_hash"], None),
+        )
+        self.resolved.start()
+        self.addCleanup(self.resolved.stop)
 
     @patch("kernelCI_app.views.treeCompareView.get_tree_compare_tests_change_counts")
     @patch("kernelCI_app.views.treeCompareView.get_tree_compare_boots_change_counts")

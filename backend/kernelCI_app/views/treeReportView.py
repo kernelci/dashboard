@@ -2,13 +2,17 @@ from http import HTTPStatus
 from urllib.parse import quote_plus
 
 from django.http import HttpRequest
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from pydantic import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from kernelCI_app.constants.localization import ClientStrings
-from kernelCI_app.helpers.errorHandling import create_api_error_response
+from kernelCI_app.helpers.errorHandling import (
+    create_api_error_response,
+    missing_resource,
+    missing_tree,
+)
 from kernelCI_app.helpers.trees import sanitize_tree
 from kernelCI_app.management.commands.helpers.summary import (
     TreeKey,
@@ -24,8 +28,23 @@ from kernelCI_app.typeModels.treeReport import (
 
 
 class TreeReport(APIView):
+    has_missing_resource = True
+
     @extend_schema(
-        responses=TreeReportResponse,
+        responses={
+            HTTPStatus.OK: TreeReportResponse,
+            HTTPStatus.BAD_REQUEST: OpenApiResponse(
+                response={
+                    "type": "object",
+                    "properties": {"error": {"type": "string"}},
+                    "required": ["error"],
+                },
+                description=(
+                    "A query parameter is invalid, or the minimum age "
+                    "is not less than the maximum age."
+                ),
+            ),
+        },
         parameters=[TreeReportQueryParameters],
         methods=["GET"],
     )
@@ -65,9 +84,19 @@ class TreeReport(APIView):
             tree_name=params.tree_name or None,
         )
         if not records:
-            return create_api_error_response(
-                error_message=ClientStrings.TREE_NOT_FOUND_IN_INTERVAL,
-                status_code=HTTPStatus.OK,
+            missing = missing_tree(
+                origin=origin,
+                tree_name=params.tree_name,
+                git_branch=git_branch,
+                commit_hash=None,
+                git_url=git_url,
+                apply_git_url=True,
+            )
+            if missing is not None:
+                return missing
+            return missing_resource(
+                {"error": ClientStrings.TREE_NOT_FOUND_IN_INTERVAL},
+                resource="checkout",
             )
         record = records[0]
 

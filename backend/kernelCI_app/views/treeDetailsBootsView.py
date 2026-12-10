@@ -7,7 +7,11 @@ from pydantic import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from kernelCI_app.helpers.errorHandling import create_api_error_response
+from kernelCI_app.constants.localization import ClientStrings
+from kernelCI_app.helpers.errorHandling import (
+    create_api_error_response,
+    missing_tree,
+)
 from kernelCI_app.helpers.filters import (
     FilterParams,
 )
@@ -26,7 +30,33 @@ from kernelCI_app.typeModels.treeDetails import (
 )
 
 
+def _tree_history_response(
+    response: dict,
+    *,
+    section: str,
+    origin: str,
+    git_url: Optional[str],
+    git_branch: str,
+    tree_name: Optional[str],
+    commit_hash: str,
+) -> Response:
+    if response.get("error") == ClientStrings.TREE_NO_RESULTS:
+        missing = missing_tree(
+            origin=origin,
+            tree_name=tree_name,
+            git_branch=git_branch,
+            commit_hash=commit_hash,
+            git_url=git_url,
+        )
+        if missing is not None:
+            return missing
+        return Response({section: []})
+    return Response(response)
+
+
 class BaseTreeDetailsBoots(APIView):
+    has_missing_resource = True
+
     def get(
         self,
         request: HttpRequest,
@@ -50,7 +80,15 @@ class BaseTreeDetailsBoots(APIView):
             )
         except ValidationError as e:
             return Response(data=e.json(), status=HTTPStatus.INTERNAL_SERVER_ERROR)
-        return Response(response)
+        return _tree_history_response(
+            response,
+            section="boots",
+            origin=origin,
+            git_url=git_url,
+            git_branch=git_branch,
+            tree_name=tree_name,
+            commit_hash=commit_hash,
+        )
 
 
 class TreeDetailsBootsDirect(BaseTreeDetailsBoots):

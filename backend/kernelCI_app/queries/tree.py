@@ -24,23 +24,26 @@ if TYPE_CHECKING:
     from kernelCI_app.helpers.filters import FilterParams
 
 
-def get_tree_not_found(
+def resolve_checkout(
     *,
     origin: str,
     tree_name: Optional[str],
     git_branch: Optional[str],
     commit_hash: Optional[str],
     git_url: Optional[str] = None,
-) -> Optional[TreeNotFoundResponse]:
-    """Diagnose an empty lookup without confusing missing results with a missing checkout.
+    apply_git_url: bool = False,
+) -> tuple[Optional[str], Optional[TreeNotFoundResponse]]:
+    """The commit hash, or which of tree, branch, and commit is missing.
 
-    Call only after the normal lookup fails, so successful requests do no extra work.
-    Result filters deliberately do not participate in existence checks.
+    A tree name and branch skip `git_url`, matching the details queries. Pass
+    `apply_git_url` when the query itself filters on the URL.
     """
     tree = Checkouts.objects.filter(origin=origin)
     if tree_name:
         tree = tree.filter(tree_name=tree_name)
-    if not (tree_name and git_branch):
+    if apply_git_url and git_url:
+        tree = tree.filter(git_repository_url=git_url)
+    elif not (tree_name and git_branch):
         tree = tree.filter(git_repository_url=git_url or None)
     branch = tree.filter(git_repository_branch=git_branch or None)
     checkout = branch
@@ -48,17 +51,45 @@ def get_tree_not_found(
         checkout = checkout.filter(
             Q(git_commit_hash=commit_hash) | Q(git_commit_tags__contains=[commit_hash])
         )
-    if checkout.exists():
-        return None
+    found = checkout.values_list("git_commit_hash", flat=True).first()
+    if found is not None:
+        return found, None
     if not tree.exists():
-        return TreeNotFoundResponse(error=ClientStrings.TREE_NOT_FOUND, resource="tree")
+        return None, TreeNotFoundResponse(
+            error=ClientStrings.TREE_NOT_FOUND, resource="tree"
+        )
     if not branch.exists():
-        return TreeNotFoundResponse(
+        return None, TreeNotFoundResponse(
             error=ClientStrings.TREE_BRANCH_NOT_FOUND, resource="branch"
         )
-    return TreeNotFoundResponse(
+    return None, TreeNotFoundResponse(
         error=ClientStrings.TREE_COMMIT_NOT_FOUND, resource="commit"
     )
+
+
+def get_tree_not_found(
+    *,
+    origin: str,
+    tree_name: Optional[str],
+    git_branch: Optional[str],
+    commit_hash: Optional[str],
+    git_url: Optional[str] = None,
+    apply_git_url: bool = False,
+) -> Optional[TreeNotFoundResponse]:
+    """Diagnose an empty lookup without confusing missing results with a missing checkout.
+
+    Call only after the normal lookup fails, so successful requests do no extra work.
+    Result filters deliberately do not participate in existence checks.
+    """
+    _, missing = resolve_checkout(
+        origin=origin,
+        tree_name=tree_name,
+        git_branch=git_branch,
+        commit_hash=commit_hash,
+        git_url=git_url,
+        apply_git_url=apply_git_url,
+    )
+    return missing
 
 
 def _get_tree_listing_count_clause() -> str:

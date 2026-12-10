@@ -5,7 +5,6 @@ from django.test.testcases import SimpleTestCase
 from rest_framework.test import APIRequestFactory
 
 from kernelCI_app.constants.general import DEFAULT_ORIGIN
-from kernelCI_app.constants.localization import ClientStrings
 from kernelCI_app.queries.hardwareRegistryFilters import HardwareRegistryFilter
 from kernelCI_app.typeModels.hardwareRegistry import HardwareRegistryInfo
 from kernelCI_app.views.hardwareView import HardwareView
@@ -211,7 +210,7 @@ class TestHardwareView(SimpleTestCase):
         response = self.view.get(request)
 
         self.assertEqual(response.status_code, HTTPStatus.OK)
-        self.assertEqual(response.data, {"error": ClientStrings.NO_HARDWARE_FOUND})
+        self.assertEqual(response.data, {"hardware": []})
 
     @patch("kernelCI_app.views.hardwareView.get_hardware_listing_data")
     def test_get_hardware_listing_from_row_validation_error_returns_internal_server_error(

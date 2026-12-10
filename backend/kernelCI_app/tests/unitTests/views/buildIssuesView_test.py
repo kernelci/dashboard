@@ -29,17 +29,22 @@ class TestBuildIssuesView(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data[0]["id"], base_issue_data["id"])
 
+    @patch("kernelCI_app.views.buildIssuesView.Builds.objects")
     @patch("kernelCI_app.views.buildIssuesView.sanitize_details_issues_rows")
     @patch("kernelCI_app.views.buildIssuesView.get_build_issues")
-    def test_get_build_issues_empty(self, mock_get_build_issues, mock_sanitize):
-        """Test build issues not found."""
+    def test_get_build_issues_empty(
+        self, mock_get_build_issues, mock_sanitize, mock_builds
+    ):
+        """A missing build is 404. An existing build with no issues is an empty list."""
         mock_get_build_issues.return_value = []
         mock_sanitize.return_value = []
+        mock_builds.filter.return_value.exists.return_value = False
 
         request = self.factory.get(self.url)
         response = self.view.get(request, build_id=self.build_id)
 
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.data["resource"], "build")
         self.assertIn("error", response.data)
 
     @patch("kernelCI_app.views.buildIssuesView.sanitize_details_issues_rows")

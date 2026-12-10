@@ -176,7 +176,7 @@ def request_data(
     "base_hardware, status_code, has_error_body",
     [
         (INVALID_BODY_HARDWARE, HTTPStatus.BAD_REQUEST, True),
-        (INVALID_ID_HARDWARE, HTTPStatus.OK, True),
+        (INVALID_ID_HARDWARE, HTTPStatus.NOT_FOUND, True),
         (ASUS_HARDWARE, HTTPStatus.OK, False),
     ],
 )

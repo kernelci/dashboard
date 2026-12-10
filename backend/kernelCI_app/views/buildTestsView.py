@@ -7,8 +7,9 @@ from rest_framework.views import APIView
 
 from kernelCI_app.constants.localization import ClientStrings
 from kernelCI_app.helpers.discordWebhook import send_discord_notification
-from kernelCI_app.helpers.errorHandling import create_api_error_response
+from kernelCI_app.helpers.errorHandling import empty_or_missing
 from kernelCI_app.helpers.logger import create_endpoint_notification
+from kernelCI_app.models import Builds
 from kernelCI_app.queries.build import get_build_tests
 from kernelCI_app.typeModels.buildDetails import BuildTestsResponse
 from kernelCI_app.typeModels.commonOpenApiParameters import BUILD_ID_PATH_PARAM
@@ -16,6 +17,8 @@ from kernelCI_app.typeModels.databases import FAIL_STATUS
 
 
 class BuildTests(APIView):
+    has_missing_resource = True
+
     @extend_schema(
         parameters=[BUILD_ID_PATH_PARAM],
         responses=BuildTestsResponse,
@@ -24,9 +27,12 @@ class BuildTests(APIView):
         result = get_build_tests(build_id)
 
         if not result:
-            return create_api_error_response(
-                error_message=ClientStrings.BUILDS_TEST_NOT_FOUND,
-                status_code=HTTPStatus.OK,
+            return empty_or_missing(
+                missing=lambda: (
+                    None if Builds.objects.filter(pk=build_id).exists() else "build"
+                ),
+                missing_message=ClientStrings.BUILD_DETAILS_NOT_FOUND,
+                empty=[],
             )
 
         if result[0].get("build__status") == FAIL_STATUS:

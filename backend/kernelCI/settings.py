@@ -122,6 +122,11 @@ SPECTACULAR_SETTINGS = {
     "TITLE": "KernelCI Dashboard API",
     "DESCRIPTION": "API for the KernelCI dashboard",
     "VERSION": "0.9.0",
+    "OAS_VERSION": "3.1.0",
+    "POSTPROCESSING_HOOKS": [
+        "drf_spectacular.hooks.postprocess_schema_enums",
+        "kernelCI_app.schema.missing_resource_contract",
+    ],
 }
 
 # To run cronjobs locally, execute

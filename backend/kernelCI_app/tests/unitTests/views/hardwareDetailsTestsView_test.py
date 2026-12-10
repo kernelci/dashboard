@@ -18,8 +18,12 @@ class TestHardwareDetailsTestsView(SimpleTestCase):
         self.view.filters = FilterParams({}, process_body=True)
         self.url = "/hardware/1/tests"
 
+    @patch(
+        "kernelCI_app.helpers.errorHandling.hardware_retained",
+        return_value=False,
+    )
     @patch("kernelCI_app.views.hardwareDetailsTestsView.get_hardware_trees_data")
-    def test_post_hardware_details_tests_no_commits(self, mock_get_trees):
+    def test_post_hardware_details_tests_no_commits(self, mock_get_trees, _retained):
         mock_get_trees.return_value = []
 
         request = self.factory.post(
@@ -36,14 +40,19 @@ class TestHardwareDetailsTestsView(SimpleTestCase):
         )
         response = self.view.post(request, hardware_id="1")
 
-        self.assertEqual(response.status_code, HTTPStatus.OK)
-        self.assertEqual(response.data, {"error": ClientStrings.HARDWARE_NO_COMMITS})
+        self.assertEqual(response.status_code, HTTPStatus.NOT_FOUND)
+        self.assertEqual(response.data["resource"], "hardware")
+        self.assertEqual(response.data["error"], ClientStrings.HARDWARE_NOT_FOUND)
 
+    @patch(
+        "kernelCI_app.helpers.errorHandling.hardware_retained",
+        return_value=True,
+    )
     @patch("kernelCI_app.views.hardwareDetailsTestsView.get_hardware_details_data")
     @patch("kernelCI_app.views.hardwareDetailsTestsView.get_hardware_trees_data")
     @patch("kernelCI_app.views.hardwareDetailsTestsView.get_trees_with_selected_commit")
     def test_post_hardware_details_tests_not_found(
-        self, mock_get_trees_selected, mock_get_trees, mock_get_details
+        self, mock_get_trees_selected, mock_get_trees, mock_get_details, _retained
     ):
         mock_tree = {
             "index": "tree1-branch1",
@@ -76,9 +85,7 @@ class TestHardwareDetailsTestsView(SimpleTestCase):
         response = self.view.post(request, hardware_id="1")
 
         self.assertEqual(response.status_code, HTTPStatus.OK)
-        self.assertEqual(
-            response.data, {"error": ClientStrings.HARDWARE_TEST_NOT_FOUND}
-        )
+        self.assertEqual(response.data, {"tests": []})
 
     def test_post_hardware_details_tests_invalid_json_body(self):
         request = self.factory.post(
