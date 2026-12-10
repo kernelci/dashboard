@@ -1,5 +1,10 @@
 import http from "k6/http";
 import { check } from "k6";
+import { maxResponseTimeMs } from "./lib/limits.js";
+
+export const options = {
+    thresholds: { checks: ['rate==1'] },
+};
 
 /*
 * This test simulates user behavior for the Tree Details page.
@@ -14,16 +19,16 @@ export default function () {
     const mainlineLatestRes = http.get('http://test-backend:8000/api/tree/mainline/master');
     check(mainlineLatestRes, {
         'mainline latest status is 200': (r) => r.status === 200,
-        'mainline latest response time < 500ms': (r) => r.timings.duration < 500,
+        'mainline latest response time within limit': (r) => r.timings.duration < maxResponseTimeMs,
         'mainline latest has body': (r) => r.body && r.body.length > 0,
     });
     
     const mainlineLatestData = JSON.parse(mainlineLatestRes.body);
-    if (mainlineLatestData) {
+    if (check(mainlineLatestData, { 'mainline latest has api_url': (d) => !!(d && d.api_url) })) {
         const mainlineDetailsRes = http.get(`http://test-backend:8000${mainlineLatestData.api_url}`);
         check(mainlineDetailsRes, {
             'mainline details status is 200': (r) => r.status === 200,
-            'mainline details response time < 500ms': (r) => r.timings.duration < 500,
+            'mainline details response time within limit': (r) => r.timings.duration < maxResponseTimeMs,
             'mainline details has body': (r) => r.body && r.body.length > 0,
         });
     }
@@ -32,16 +37,16 @@ export default function () {
     const nextLatestRes = http.get('http://test-backend:8000/api/tree/next/master');
     check(nextLatestRes, {
         'next latest status is 200': (r) => r.status === 200,
-        'next latest response time < 500ms': (r) => r.timings.duration < 500,
+        'next latest response time within limit': (r) => r.timings.duration < maxResponseTimeMs,
         'next latest has body': (r) => r.body && r.body.length > 0,
     });
 
     const nextLatestData = JSON.parse(nextLatestRes.body);
-    if (nextLatestData) {
+    if (check(nextLatestData, { 'next latest has api_url': (d) => !!(d && d.api_url) })) {
         const treeDetailsRes = http.get(`http://test-backend:8000${nextLatestData.api_url}`);
         check(treeDetailsRes, {
             'next details status is 200': (r) => r.status === 200,
-            'next details response time < 500ms': (r) => r.timings.duration < 500,
+            'next details response time within limit': (r) => r.timings.duration < maxResponseTimeMs,
             'next details has body': (r) => r.body && r.body.length > 0,
         });
     }

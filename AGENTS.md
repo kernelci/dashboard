@@ -53,6 +53,7 @@ Also: `docs/` (ops), `k6/` (load), `monitoring/`, `proxy/` (nginx). Backend sett
 - `make test` — frontend Vitest and **backend unit** (`pytest -m unit`). Not integration.
 - `make build` — frontend production build (includes typecheck).
 - `make ci` — lint + build + unit + Docker-backed integration (`docker-compose.test.yml`).
+- `make k6` — k6 load tests via `docker-compose.k6.yml` (needs `k6/data/dump.sql`); `TESTS="treeListing ..."` runs only those.
 
 Caveats:
 

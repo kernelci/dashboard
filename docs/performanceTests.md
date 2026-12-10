@@ -13,23 +13,46 @@ K6 is used for performance and load testing of API endpoints.
 
 ### Quick Start
 
-Run tests using Docker Compose:
+1. Place a database dump at `./k6/data/dump.sql`. See `./k6/data/README.md`. Without it the database is empty and the tests fail.
+2. From the repository root, run `make k6` (or `make k6 TESTS="treeListing hardwareDetails"` to run only some tests). It rebuilds the images, runs the tests with your user id and removes the containers afterwards.
+
+Or run the tests directly using Docker Compose:
 
 ```bash
-docker-compose -f docker-compose.k6.yml up
+docker compose -f docker-compose.k6.yml up --build --abort-on-container-exit --exit-code-from k6
 ```
 
-The Docker setup handles all K6 dependencies automatically.
+This builds the images, starts the database, redis and backend, runs the tests and stops everything when k6 finishes. The command exits with the k6 exit code, so it fails if any test fails.
+
+The results are written to `./k6/results/` as your host user, which is expected to be `1000:1000`. If it is not, set `K6_UID` and `K6_GID`:
+
+```bash
+K6_UID=$(id -u) K6_GID=$(id -g) docker compose -f docker-compose.k6.yml up --build --abort-on-container-exit --exit-code-from k6
+```
+
+To stop and remove the containers, run `docker compose -f docker-compose.k6.yml down` (add `-v` to also delete the database volume).
 
 ### Project Structure
 
 - **Test files**: Place your K6 test scripts in `./k6/tests/`
-- **Results**: Test outputs are saved to `./k6/results/`
+- **Shared helpers**: `./k6/tests/lib/` has modules imported by the tests (they are not run as tests):
+  - `dump.js`: the time window covered by the dump. Listing endpoints default to a window relative to now, so update it when you change the dump.
+  - `limits.js`: the maximum response time accepted by the checks.
+- **Results**: A summary file per test (`<test>_summary_<timestamp>.json`) is saved to `./k6/results/`
 - **Dataset**: Test data should be placed in `./k6/data`. See `./k6/data/README.md` for initialization instructions.
 
 ### Configuration
 
-By default, the docker compose command will run all .js files in `./k6/tests/`, but you can send more arguments to the docker command (in the docker-compose file or when using docker run) to specify the file that you want to run.
+By default, the docker compose command will run all .js files in `./k6/tests/`. To run only some of them, pass their names (without `.js`) to the `k6` service:
+
+```bash
+K6_UID=$(id -u) K6_GID=$(id -g) docker compose -f docker-compose.k6.yml run --rm k6 treeListing hardwareDetails
+docker compose -f docker-compose.k6.yml down
+```
+
+You can also set them in the `command` of the `k6` service in `docker-compose.k6.yml`.
+
+Every test fails if any of its checks fails (`checks` threshold), and the container exits with a non-zero code if any test fails.
 
 ## pytest-benchmark Performance Tests
 

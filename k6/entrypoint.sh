@@ -20,10 +20,12 @@ run_single_test() {
     test_file=$1
     echo "Running test: $test_file"
     
-    k6 run \
+    if ! k6 run \
         --summary-export="/results/${test_file}_summary_${TIMESTAMP}.json" \
         --summary-trend-stats="avg,min,med,max,p(95),p(99)" \
-        "./tests/$test_file.js"
+        "./tests/$test_file.js"; then
+        FAILED=1
+    fi
         
     echo "Completed test: $test_file"
     echo "Results exported to /results/"
@@ -33,6 +35,7 @@ run_single_test() {
 
 # Get current timestamp for unique file names
 TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
+FAILED=0
 
 # Check if specific test files were provided as arguments
 if [ $# -gt 0 ]; then
@@ -45,7 +48,8 @@ if [ $# -gt 0 ]; then
             test_name=$(basename "$test_file" .js)
             run_single_test "$test_name"
         else
-            echo "Warning: Test file '$test_file' not found, skipping..."
+            echo "Error: Test file '$test_file' not found"
+            FAILED=1
         fi
     done
 else
@@ -61,3 +65,5 @@ fi
 
 echo "All tests completed!"
 echo "Results available in /results/ directory"
+
+exit $FAILED

@@ -2,7 +2,7 @@ DASHBOARD_DIR ?= dashboard
 BACKEND_DIR   ?= backend
 
 .DEFAULT_GOAL := help
-.PHONY: help setup install check-lint fix test build ci dev dev-build clean
+.PHONY: help setup install check-lint fix test build ci k6 dev dev-build clean
 
 help: ## Show this help
 	@awk 'BEGIN{FS=":.*##"} /^[a-zA-Z0-9_.-]+:.*##/ {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -46,6 +46,11 @@ ci: ## Reproduce full CI pipeline (lint + build + test + integration)
 	docker compose -f docker-compose.test.yml up test_backend -d --wait && \
 	sleep 5 && \
 	cd $(BACKEND_DIR) && TEST_BASE_URL=http://localhost:8001 poetry run pytest -m integration --use-local-db --run-all --cov=kernelCI_app --cov=kernelCI_cache --cov-report=term-missing
+
+k6: ## Run k6 performance tests (needs k6/data/dump.sql); TESTS="treeListing ..." runs only those
+	@trap 'docker compose -f docker-compose.k6.yml down' EXIT; \
+	docker compose -f docker-compose.k6.yml build k6 test-backend && \
+	K6_UID=$$(id -u) K6_GID=$$(id -g) docker compose -f docker-compose.k6.yml run --rm k6 $(TESTS)
 
 dev: ## Start development environment with docker-compose.dev.yml
 	docker compose -f docker-compose.dev.yml up -d --wait

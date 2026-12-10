@@ -20,10 +20,13 @@ services:
         networks:
             - private
         healthcheck:
-            test: ["CMD-SHELL", "pg_isready -U admin -d dashboard"]
+            # Probe over TCP: while dump.sql restores, only the unix socket is up.
+            # start_period covers the restore of a large dump.
+            test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U admin -d dashboard"]
             interval: 5s
             timeout: 5s
             retries: 5
+            start_period: 30m
         ports:
             - "5436:5432"
 
@@ -46,8 +49,10 @@ services:
         ports:
             - 8002:8000
         depends_on:
-            - redis
-            - k6-db
+            redis:
+                condition: service_started
+            k6-db:
+                condition: service_healthy
         healthcheck:
             test: ["CMD", "curl", "-f", "http://test-backend:8000/api/schema/swagger-ui/"]
             interval: 60s
@@ -82,6 +87,9 @@ services:
         build:
             context: ./k6
             dockerfile: Dockerfile
+        # Results are a bind mount owned by the host user; run k6 with that uid/gid
+        # so summaries can be written (e.g. K6_UID=$(id -u) K6_GID=$(id -g)).
+        user: "${K6_UID:-1000}:${K6_GID:-1000}"
         volumes:
             - ./k6/results:/results
         networks:

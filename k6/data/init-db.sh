@@ -25,6 +25,10 @@ if [ -f /docker-entrypoint-initdb.d/dump.sql ]; then
         psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" < /docker-entrypoint-initdb.d/dump.sql
         echo "Database restored successfully!"
     fi
+
+    # A restored dump has no planner statistics, which makes the first queries (and tests) very slow
+    echo "Running ANALYZE..."
+    psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" -c "ANALYZE;"
 else
     echo "No dump.sql found, database will start empty"
 fi
