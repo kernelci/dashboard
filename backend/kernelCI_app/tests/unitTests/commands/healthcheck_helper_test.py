@@ -2,6 +2,7 @@ from unittest.mock import Mock, patch
 
 from django.test import SimpleTestCase, override_settings
 
+import requests
 from kernelCI_app.management.commands.helpers.healthcheck import (
     _resolve_monitoring_url,
     run_with_healthcheck_monitoring,
@@ -32,14 +33,31 @@ class TestRunWithHealthcheckMonitoring(SimpleTestCase):
         response.raise_for_status.return_value = None
         mock_get.return_value = response
 
-        result = run_with_healthcheck_monitoring(
-            monitoring_id="job-1", action=lambda: "ok"
-        )
+        with self.assertLogs("kernelCI_app.helpers.logger", level="INFO") as logs:
+            result = run_with_healthcheck_monitoring(
+                monitoring_id="job-1", action=lambda: "ok"
+            )
 
         assert result == "ok"
         assert mock_get.call_count == 2
         mock_get.assert_any_call(f"{TEST_BASE_URL}/private-token/start", timeout=10)
         mock_get.assert_any_call(f"{TEST_BASE_URL}/private-token", timeout=10)
+        assert "private-token" not in "\n".join(logs.output)
+
+    @patch("kernelCI_app.management.commands.helpers.healthcheck.http.get")
+    def test_ping_error_does_not_log_url(self, mock_get):
+        url = f"{TEST_BASE_URL}/private-token/start"
+        mock_get.return_value.raise_for_status.side_effect = requests.HTTPError(
+            f"500 Server Error: Internal Server Error for url: {url}",
+            response=Mock(status_code=500),
+        )
+
+        with self.assertLogs("kernelCI_app.helpers.logger", level="INFO") as logs:
+            run_with_healthcheck_monitoring(monitoring_id="job-1", action=lambda: "ok")
+
+        output = "\n".join(logs.output)
+        assert "private-token" not in output
+        assert "HTTPError status=500" in output
 
     @patch("kernelCI_app.management.commands.helpers.healthcheck.http.get")
     def test_failure_path_pings_start_and_fail(self, mock_get):
