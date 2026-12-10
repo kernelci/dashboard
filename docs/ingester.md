@@ -6,6 +6,52 @@ database. It runs as a long-lived process on `db.kernelci.org`.
 
 Entry point: `backend/kernelCI_app/management/commands/helpers/kcidbng_ingester.py`
 
+## Rebuild submission files
+
+Use `rebuild_submissions` to generate integration-test fixtures from an existing
+database, replay ingestion in another environment, or recover submission data
+when the original files are missing. Run it against the source database from
+`backend/`:
+
+```sh
+poetry run python manage.py rebuild_submissions \
+  --output-dir ./rebuilt-submissions --origin maestro \
+  --since 2026-01-01 --until 2026-02-01
+```
+
+Only `--output-dir` is required. The optional filters select checkouts by
+origin and ingestion time (`--since` inclusive, `--until` exclusive). Use ISO 8601
+dates or timestamps. A date means midnight UTC. To select a single checkout,
+pass its full KCIDB ID with `--checkout-id maestro:example`. The command exits
+with an error if that ID does not match all supplied filters.
+
+The command also accepts the filters used by `update_db snapshot`, for example
+`--origins maestro,linaro --start-interval '7 days' --end-interval '0 hours'`.
+With a relative start, the end defaults to the current time. The start is
+inclusive and the end is exclusive for relative and absolute windows.
+
+Pass `--count-checkouts` to run a count query with the export filters and print
+how many checkouts match before exporting. The count reflects the database at
+that moment, so concurrent changes can affect the final number of files.
+
+Each file includes the checkout, its builds and tests, incidents attached to
+those builds or tests, and the issue versions referenced by those incidents.
+This includes related rows ingested later or submitted by another origin.
+Issues without a matching incident and records without a path to a selected
+checkout fall outside the export. Bulk exports log tests whose build is missing.
+
+The command validates each file as KCIDB 5.3 before writing it. Use
+`--skip-validation` to bypass this check when exporting trusted data. The
+ingester still validates files on replay.
+
+A rerun replaces the same checkout's file. Use an empty output directory when changing the
+filters if you want the directory to contain only the new selection.
+
+Replay into an empty destination database. When ingesting into a populated
+database, the current ingester merges issues by ID, so a different existing
+version can absorb fields from a replayed issue and leave an incident pointing
+to a version that was never inserted.
+
 ## Parallel ingestion
 
 `monitor_submissions` keeps one `IngestionWorkers` context alive for the
