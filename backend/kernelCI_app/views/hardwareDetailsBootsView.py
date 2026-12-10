@@ -166,6 +166,7 @@ class HardwareDetailsBoots(APIView):
             end_datetime=self.end_datetime,
             test_origins=origins["test_origins"],
             history_only=True,
+            full_environment_misc=self.full_environment_misc,
             lab_scope="boot",
             boot_labs=self.filters.filter_labs["boot"],
         )

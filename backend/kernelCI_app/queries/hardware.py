@@ -1,10 +1,11 @@
 from datetime import datetime
 from typing import Optional, TypedDict
 
-from django.db import connection, connections
+from django.db import connection, connections, transaction
 from django.db.models import Q
 
 from kernelCI_app.cache import get_query_cache, set_query_cache
+from kernelCI_app.constants.general import UNKNOWN_STRING
 from kernelCI_app.constants.hardwareDetails import make_tree_key
 from kernelCI_app.helpers.database import dict_fetchall
 from kernelCI_app.helpers.labFilter import (
@@ -645,12 +646,13 @@ def get_hardware_details_data(
     end_datetime: datetime,
     test_origins: Optional[list[str]] = None,
     history_only: bool = False,
+    full_environment_misc: bool = False,
     lab_scope: str = "all",
     build_labs: Optional[set[str]] = None,
     boot_labs: Optional[set[str]] = None,
     test_labs: Optional[set[str]] = None,
 ):
-    cache_key = "hardwareDetailsFullDataByCheckoutV2"
+    cache_key = "hardwareDetailsFullDataByCheckoutV4"
 
     tests_cache_params = {
         "hardware_id": hardware_id,
@@ -659,6 +661,7 @@ def get_hardware_details_data(
         "start_date": start_datetime,
         "end_date": end_datetime,
         "history_only": history_only,
+        "full_environment_misc": full_environment_misc,
         "lab_scope": lab_scope,
         "build_labs": sorted(build_labs or []),
         "boot_labs": sorted(boot_labs or []),
@@ -675,6 +678,7 @@ def get_hardware_details_data(
             start_date=start_datetime,
             end_date=end_datetime,
             history_only=history_only,
+            full_environment_misc=full_environment_misc,
             lab_scope=lab_scope,
             build_labs=build_labs,
             boot_labs=boot_labs,
@@ -695,8 +699,9 @@ def get_hardware_build_data(
     end_datetime: datetime,
     build_origins: Optional[list[str]] = None,
     build_labs: Optional[set[str]] = None,
+    full_environment_misc: bool = False,
 ):
-    cache_key = "hardwareDetailsBuildDataByCheckout"
+    cache_key = "hardwareDetailsBuildDataByCheckoutV3"
     cache_params = {
         "hardware_id": hardware_id,
         "build_origins": build_origins,
@@ -704,6 +709,7 @@ def get_hardware_build_data(
         "trees": trees_with_selected_commits,
         "start_date": start_datetime,
         "end_date": end_datetime,
+        "full_environment_misc": full_environment_misc,
     }
     records = get_query_cache(cache_key, cache_params)
     if not records:
@@ -714,6 +720,7 @@ def get_hardware_build_data(
             end_date=end_datetime,
             build_origins=build_origins,
             build_labs=build_labs,
+            full_environment_misc=full_environment_misc,
         )
         set_query_cache(key=cache_key, params=cache_params, rows=records)
     return records
@@ -973,10 +980,58 @@ def _checkout_rows(trees: list[Tree]) -> list[tuple]:
     ]
 
 
+# Postgres estimates the tree identity filter at one checkout when it matches every
+# checkout those trees ever had, so it starts there and reads every test of every
+# build. Queries put this CTE first in FROM and run through _fetch_platform_first,
+# which pins the join order: this board's tests, then builds and checkouts by key.
+_PLATFORM_TESTS_CTE = """
+            WITH platform_tests AS MATERIALIZED (
+                SELECT id FROM tests
+                WHERE start_time >= %s
+                    AND start_time <= %s
+                    AND environment_misc ->> 'platform' = %s
+                UNION
+                SELECT id FROM tests
+                WHERE start_time >= %s
+                    AND start_time <= %s
+                    AND environment_compatible @> ARRAY[%s]::TEXT[]
+            )
+"""
+
+
+def _platform_tests_params(hardware_id: str, start_date, end_date) -> list:
+    return [start_date, end_date, hardware_id] * 2
+
+
+def _fetch_platform_first(query: str, params: list) -> list[dict]:
+    with transaction.atomic(), connection.cursor() as cursor:
+        cursor.execute("SET LOCAL join_collapse_limit = 1")
+        cursor.execute(query, params)
+        return dict_fetchall(cursor)
+
+
+# The page reads platform, error_msg, and lab. Selecting the whole object makes
+# Postgres send, and Python parse, the rest of it once per test.
+_PLATFORM_ONLY_MISC = (
+    "jsonb_build_object('platform', COALESCE("
+    f"tests.environment_misc -> 'platform', to_jsonb('{UNKNOWN_STRING}'::text)))"
+)
+
+_ERROR_ONLY_MISC = "jsonb_build_object('error_msg', tests.misc -> 'error_msg')"
+
+_LAB_ONLY_MISC = "jsonb_build_object('lab', builds.misc -> 'lab')"
+
+
+def _misc_columns(full_environment_misc: bool) -> tuple[str, str, str]:
+    if full_environment_misc:
+        return ("tests.environment_misc", "tests.misc", "builds.misc")
+    return (_PLATFORM_ONLY_MISC, _ERROR_ONLY_MISC, _LAB_ONLY_MISC)
+
+
 _HISTORY_RECORD_COLUMNS = """
                 tests.id,
                 tests.origin AS test_origin,
-                tests.environment_misc,
+                {environment_misc} AS environment_misc,
                 tests.path,
                 tests.log_url,
                 tests.status,
@@ -1004,18 +1059,18 @@ _HISTORY_RECORD_COLUMNS = """
 _FULL_RECORD_COLUMNS = """
                 tests.id,
                 tests.origin AS test_origin,
-                tests.environment_misc,
+                {environment_misc} AS environment_misc,
                 tests.path,
                 tests.log_url,
                 tests.status,
                 tests.start_time,
                 tests.duration,
-                tests.misc,
+                {test_misc} AS misc,
                 tests.build_id,
                 tests.environment_compatible,
                 builds.architecture AS build__architecture,
                 builds.config_name AS build__config_name,
-                builds.misc AS build__misc,
+                {build_misc} AS build__misc,
                 builds.config_url AS build__config_url,
                 builds.compiler AS build__compiler,
                 builds.status AS build__status,
@@ -1050,6 +1105,7 @@ def query_records(
     end_date: int,
     test_origins: Optional[list[str]] = None,
     history_only: bool = False,
+    full_environment_misc: bool = False,
     lab_scope: str = "all",
     build_labs: Optional[set[str]] = None,
     boot_labs: Optional[set[str]] = None,
@@ -1062,12 +1118,25 @@ def query_records(
     test_origin_sql, test_origin_params = _positional_origin_sql(
         "tests.origin", test_origins
     )
-    columns_sql = _HISTORY_RECORD_COLUMNS if history_only else _FULL_RECORD_COLUMNS
-    query = """
+    environment_misc, test_misc, build_misc = _misc_columns(full_environment_misc)
+    columns_sql = (
+        _HISTORY_RECORD_COLUMNS.format(environment_misc=environment_misc)
+        if history_only
+        else _FULL_RECORD_COLUMNS.format(
+            environment_misc=environment_misc,
+            test_misc=test_misc,
+            build_misc=build_misc,
+        )
+    )
+    query = (
+        _PLATFORM_TESTS_CTE
+        + """
             SELECT
                 {columns}
             FROM
-                tests
+                platform_tests
+            INNER JOIN tests ON
+                tests.id = platform_tests.id
             INNER JOIN builds ON
                 tests.build_id = builds.id
             INNER JOIN checkouts ON
@@ -1086,23 +1155,18 @@ def query_records(
                 T7.issue_id = T8.id AND T7.issue_version = T8.version
             WHERE
                 (
-                    tests.environment_compatible @> ARRAY[%s]::TEXT[]
-                    OR tests.environment_misc ->> 'platform' = %s
-                )
-                {test_origin_sql}
-                AND tests.start_time >= %s
-                AND tests.start_time <= %s
-                AND (
                     checkouts.tree_name,
                     checkouts.git_repository_url,
                     checkouts.git_repository_branch,
                     checkouts.git_commit_hash,
                     checkouts.origin
                 ) IN ({checkouts})
+                {test_origin_sql}
                 __LAB_CLAUSE__
             ORDER BY
                 issues."_timestamp" DESC
-            """.format(
+            """
+    ).format(
         columns=columns_sql,
         test_origin_sql=test_origin_sql,
         checkouts=", ".join(["(%s, %s, %s, %s, %s)"] * len(checkouts)),
@@ -1118,20 +1182,12 @@ def query_records(
     query = query.replace("__LAB_CLAUSE__", f"AND {lab_sql}" if lab_sql else "")
 
     params = (
-        [
-            hardware_id,
-            hardware_id,
-            *test_origin_params,
-            start_date,
-            end_date,
-        ]
+        _platform_tests_params(hardware_id, start_date, end_date)
         + [value for checkout in checkouts for value in checkout]
+        + test_origin_params
         + lab_values
     )
-
-    with connection.cursor() as cursor:
-        cursor.execute(query, params)
-        return dict_fetchall(cursor)
+    return _fetch_platform_first(query, params)
 
 
 def query_build_records(
@@ -1142,6 +1198,7 @@ def query_build_records(
     end_date: datetime,
     build_origins: Optional[list[str]] = None,
     build_labs: Optional[set[str]] = None,
+    full_environment_misc: bool = False,
 ) -> list[dict] | None:
     """One row per build on the selected checkouts that tested this platform."""
     checkouts = _checkout_rows(trees)
@@ -1156,23 +1213,26 @@ def query_build_records(
     )
     build_lab_sql, build_lab_values = as_positional(build_lab_sql, build_lab_params)
     build_lab_clause = f"AND {build_lab_sql}" if build_lab_sql else ""
-    query = """
+    environment_misc, test_misc, build_misc = _misc_columns(full_environment_misc)
+    query = (
+        _PLATFORM_TESTS_CTE
+        + """
             SELECT DISTINCT ON (builds.id)
                 builds.status AS status,
                 NULL::text AS path,
                 builds.id AS id,
                 tests.origin AS test_origin,
-                tests.environment_misc,
+                {environment_misc} AS environment_misc,
                 NULL::text AS comment,
                 NULL::text AS log_url,
                 tests.start_time,
                 tests.duration,
-                tests.misc,
+                {test_misc} AS misc,
                 builds.id AS build_id,
                 tests.environment_compatible,
                 builds.architecture AS build__architecture,
                 builds.config_name AS build__config_name,
-                builds.misc AS build__misc,
+                {build_misc} AS build__misc,
                 builds.config_url AS build__config_url,
                 builds.compiler AS build__compiler,
                 builds.status AS build__status,
@@ -1198,11 +1258,13 @@ def query_build_records(
                 COALESCE(bl.name, builds.misc->>'lab') AS build_lab,
                 builds.lab_id AS build_lab_id
             FROM
-                checkouts
-            INNER JOIN builds ON
-                builds.checkout_id = checkouts.id
+                platform_tests
             INNER JOIN tests ON
+                tests.id = platform_tests.id
+            INNER JOIN builds ON
                 tests.build_id = builds.id
+            INNER JOIN checkouts ON
+                builds.checkout_id = checkouts.id
             LEFT JOIN labs bl ON
                 builds.lab_id = bl.id
             LEFT OUTER JOIN incidents T7 ON
@@ -1210,15 +1272,8 @@ def query_build_records(
             LEFT OUTER JOIN issues T8 ON
                 T7.issue_id = T8.id AND T7.issue_version = T8.version
             WHERE
-                (
-                    tests.environment_misc ->> 'platform' = %s
-                    OR tests.environment_compatible @> ARRAY[%s]::TEXT[]
-                )
-                {build_origin_sql}
-                AND builds.start_time >= %s
+                builds.start_time >= %s
                 AND builds.start_time <= %s
-                AND tests.start_time >= %s
-                AND tests.start_time <= %s
                 AND builds.config_name IS NOT NULL
                 AND builds.id NOT LIKE 'maestro:dummy_%%'
                 AND (
@@ -1228,30 +1283,27 @@ def query_build_records(
                     checkouts.git_commit_hash,
                     checkouts.origin
                 ) IN ({checkouts})
+                {build_origin_sql}
                 {build_lab_clause}
             ORDER BY
                 builds.id, tests.start_time DESC
-            """.format(
+            """
+    ).format(
+        environment_misc=environment_misc,
+        test_misc=test_misc,
+        build_misc=build_misc,
         build_origin_sql=build_origin_sql,
         build_lab_clause=build_lab_clause,
         checkouts=", ".join(["(%s, %s, %s, %s, %s)"] * len(checkouts)),
     )
     params = (
-        [
-            hardware_id,
-            hardware_id,
-            *build_origin_params,
-            start_date,
-            end_date,
-            start_date,
-            end_date,
-        ]
+        _platform_tests_params(hardware_id, start_date, end_date)
+        + [start_date, end_date]
         + [value for checkout in checkouts for value in checkout]
+        + build_origin_params
         + build_lab_values
     )
-    with connection.cursor() as cursor:
-        cursor.execute(query, params)
-        return dict_fetchall(cursor)
+    return _fetch_platform_first(query, params)
 
 
 def get_hardware_summary_data(

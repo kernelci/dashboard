@@ -150,6 +150,7 @@ class HardwareDetailsBuilds(APIView):
             end_datetime=self.end_datetime,
             build_origins=origins["build_origins"],
             build_labs=self.filters.filter_labs["build"],
+            full_environment_misc=True,
         )
 
         if len(records) == 0:
