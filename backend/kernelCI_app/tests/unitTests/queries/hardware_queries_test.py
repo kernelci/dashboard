@@ -145,6 +145,9 @@ class TestGetHardwareDetailsSummary:
         assert "builds.origin" not in executed_query
         # An OR across both platform columns falls back to a tests.start_time scan.
         assert "OR tests.environment_compatible" not in executed_query
+        assert "platform_tests AS MATERIALIZED" in executed_query
+        assert "INNER JOIN platform_tests tests ON" in executed_query
+        assert "tests.id IN (SELECT id FROM platform_tests)" not in executed_query
 
     @patch("kernelCI_app.queries.hardware.get_query_cache", return_value=None)
     @patch("kernelCI_app.queries.hardware.set_query_cache")
