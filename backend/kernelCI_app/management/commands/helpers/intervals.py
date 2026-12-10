@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 from django.utils import timezone
 
 
-def parse_interval(interval_str: str) -> datetime:
+def parse_interval(interval_str: str, *, now: datetime | None = None) -> datetime:
     """Turns an 'x days'/'x hours'/'x minutes' interval into an absolute
     timestamp relative to now (now - interval)."""
     parts = interval_str.split()
@@ -22,4 +22,4 @@ def parse_interval(interval_str: str) -> datetime:
     else:
         raise ValueError(f"Unsupported time unit: {unit}")
 
-    return timezone.now() - delta
+    return (timezone.now() if now is None else now) - delta
