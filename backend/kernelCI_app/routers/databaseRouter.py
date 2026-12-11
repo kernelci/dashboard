@@ -5,10 +5,20 @@ class DatabaseRouter:
     """
 
     def allow_migrate(self, db, app_label, model_name=None, **hints):
+        if "target_db" in hints:
+            return db == hints["target_db"]
         if db == "default":
-            return True
-        if db == "notifications":
+            return app_label != "kernelCI_cache"
+        if model_name in ["notificationscheckout", "notificationsissue"]:
+            return db == "notifications"
+        if model_name in ["checkoutscache"]:
+            return db == "cache"
+        if hints.get("run_always", False):
             return app_label == "kernelCI_cache"
         if app_label == "kernelCI_app":
             return db == "dashboard_db"
+
+        # Default False return to prevent duplication of schema.
+        # If new model is added, it will not be migrated to any database.
+        # To create new model schema, add it to the logic as above.
         return False
