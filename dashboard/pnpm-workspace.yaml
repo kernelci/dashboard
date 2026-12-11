@@ -2,8 +2,10 @@ overrides:
   postcss: 8.5.28
   js-yaml: 4.3.2
   ws: 8.23.0
-  cross-spawn: 7.1.0
-  minimatch@10: 11.0.8
+  cross-spawn: 7.1.1
+  minimatch@10: 11.0.10
+  "@typescript-eslint/typescript-estree@8.41.0>minimatch": 11.0.10
+  "@storybook/react-vite@8.6.19>@joshwooding/vite-plugin-react-docgen-typescript": 0.9.1
   terser: 5.51.3
   fast-uri: 3.1.9
   nanoid: 3.3.19
