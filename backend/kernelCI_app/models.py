@@ -9,6 +9,17 @@ from django.db.models.expressions import RawSQL
 from django.db.models.functions import MD5, Concat
 
 
+class Md5Text(models.Func):
+    """md5 of the column's text cast. jsonb uniqueness follows the stored text."""
+
+    function = "MD5"
+    template = "md5((%(expressions)s)::text)"
+
+    def __init__(self, expression, **extra):
+        extra.setdefault("output_field", models.TextField())
+        super().__init__(expression, **extra)
+
+
 class StatusChoices(models.TextChoices):
     PASS = "PASS"
     FAIL = "FAIL"
@@ -169,12 +180,16 @@ class Commits(models.Model):
         CommitIdentity,
         on_delete=models.PROTECT,
         related_name="authored_commits",
+        blank=True,
+        null=True,
     )
     author_date = models.DateTimeField(blank=True, null=True)
     committer_identity = models.ForeignKey(
         CommitIdentity,
         on_delete=models.PROTECT,
         related_name="committed_commits",
+        blank=True,
+        null=True,
     )
     committer_date = models.DateTimeField(blank=True, null=True)
     fetched_from_url = models.TextField(blank=True, null=True)
@@ -227,6 +242,154 @@ class CommitParents(models.Model):
         ]
         indexes = [
             models.Index(fields=["parent"], name="commit_parents_parent_id"),
+        ]
+
+
+class TextLookup(models.Model):
+    id = models.AutoField(primary_key=True)
+    value = models.TextField(unique=True)
+
+    class Meta:
+        abstract = True
+
+
+class CheckoutTree(models.Model):
+    """Origin, tree name, repository URL, and branch. Null means that key was omitted."""
+
+    id = models.AutoField(primary_key=True)
+    origin = models.TextField(blank=True, null=True)
+    tree_name = models.TextField(blank=True, null=True)
+    git_repository_url = models.TextField(blank=True, null=True)
+    git_repository_branch = models.TextField(blank=True, null=True)
+
+    class Meta:
+        db_table = "checkout_trees"
+        constraints = [
+            models.UniqueConstraint(
+                fields=[
+                    "origin",
+                    "tree_name",
+                    "git_repository_url",
+                    "git_repository_branch",
+                ],
+                name="checkout_trees_identity",
+                nulls_distinct=False,
+            ),
+        ]
+
+
+class LogUrlLookup(TextLookup):
+    class Meta:
+        db_table = "lookup_log_url"
+
+
+class LogExcerptLookup(TextLookup):
+    class Meta:
+        db_table = "lookup_log_excerpt"
+
+
+class PatchsetFilesLookup(models.Model):
+    id = models.AutoField(primary_key=True)
+    value = models.JSONField()
+
+    class Meta:
+        db_table = "lookup_patchset_files"
+        constraints = [
+            models.UniqueConstraint(Md5Text("value"), name="lookup_patchset_files_md5"),
+        ]
+
+
+class MiscLookup(models.Model):
+    id = models.BigAutoField(primary_key=True)
+    value = models.JSONField()
+
+    class Meta:
+        db_table = "lookup_misc"
+        constraints = [
+            models.UniqueConstraint(Md5Text("value"), name="lookup_misc_md5"),
+        ]
+
+
+class FactCheckouts(models.Model):
+    # Column order is 8-byte, 4-byte, bool, then text, so the tuple has no padding.
+    start_time = models.DateTimeField(blank=True, null=True)
+    field_timestamp = models.DateTimeField(
+        db_column="_timestamp", blank=True, null=True
+    )
+    origin_builds_finish_time = models.DateTimeField(blank=True, null=True)
+    origin_tests_finish_time = models.DateTimeField(blank=True, null=True)
+    misc = models.ForeignKey(
+        MiscLookup,
+        on_delete=models.PROTECT,
+        blank=True,
+        null=True,
+        db_index=False,
+        related_name="+",
+    )
+    id = models.AutoField(primary_key=True)
+    commit = models.ForeignKey(
+        Commits,
+        on_delete=models.PROTECT,
+        blank=True,
+        null=True,
+        related_name="+",
+    )
+    # db_index=False: fact_checkouts_tree_start starts with tree_id.
+    tree = models.ForeignKey(
+        CheckoutTree,
+        on_delete=models.PROTECT,
+        blank=True,
+        null=True,
+        db_index=False,
+        related_name="+",
+    )
+    log_url = models.ForeignKey(
+        LogUrlLookup,
+        on_delete=models.PROTECT,
+        blank=True,
+        null=True,
+        db_index=False,
+        related_name="+",
+    )
+    log_excerpt = models.ForeignKey(
+        LogExcerptLookup,
+        on_delete=models.PROTECT,
+        blank=True,
+        null=True,
+        db_index=False,
+        related_name="+",
+    )
+    patchset_files = models.ForeignKey(
+        PatchsetFilesLookup,
+        on_delete=models.PROTECT,
+        blank=True,
+        null=True,
+        db_index=False,
+        related_name="+",
+    )
+    valid = models.BooleanField(blank=True, null=True)
+    git_repository_branch_tip = models.BooleanField(blank=True, null=True)
+    # UniqueConstraint, not unique=True: unique=True also builds a text_pattern_ops index.
+    kci_id = models.TextField()
+    git_commit_name = models.TextField(blank=True, null=True)
+    patchset_hash = models.TextField(blank=True, null=True)
+    message_id = models.TextField(blank=True, null=True)
+    comment = models.TextField(blank=True, null=True)
+    git_commit_tags = ArrayField(models.TextField(), blank=True, null=True)
+
+    class Meta:
+        db_table = "fact_checkouts"
+        constraints = [
+            models.UniqueConstraint(fields=["kci_id"], name="fact_checkouts_kci_id"),
+        ]
+        indexes = [
+            models.Index(fields=["start_time"], name="fact_checkouts_start_time"),
+            models.Index(
+                fields=["tree", "start_time"],
+                name="fact_checkouts_tree_start",
+            ),
+            models.Index(fields=["field_timestamp"], name="fact_checkouts__timestamp"),
+            GinIndex(fields=["git_commit_tags"], name="fact_checkouts_commit_tags"),
         ]
 
 
