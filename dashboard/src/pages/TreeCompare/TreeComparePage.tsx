@@ -24,6 +24,8 @@ import type { ITabItem } from '@/components/Tabs/Tabs';
 import { MemoizedKcidevCommandButton } from '@/components/Footer/KcidevCommandButton';
 import { createTreeCompareCommand } from '@/components/Footer/kcidevCommand';
 
+import { treeDetailsDefaultValues } from '@/routes/_main/tree/$treeId/route';
+import { DEFAULT_LISTING_INTERVAL_IN_DAYS } from '@/utils/constants/general';
 import { useCommits } from '@/api/commitHistory';
 import {
   useTreeCompare,
@@ -354,6 +356,11 @@ const TreeComparePage = (): JSX.Element => {
             <Link
               to="/tree/$treeName/$branch/$hash"
               params={{ treeName, branch, hash: resolvedCompare }}
+              search={{
+                ...treeDetailsDefaultValues,
+                intervalInDays: DEFAULT_LISTING_INTERVAL_IN_DAYS,
+                treeSearch: '',
+              }}
               className="text-blue text-sm font-medium hover:underline"
               state={s => s}
             >

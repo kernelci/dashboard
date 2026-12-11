@@ -4,6 +4,7 @@ import type { JSX } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { MemoizedSectionError } from '@/components/DetailsPages/SectionError';
+import { DEFAULT_LISTING_INTERVAL_IN_DAYS } from '@/utils/constants/general';
 import { getMissingTreeResource } from '@/utils/treeDetails';
 
 export const TreeQueryError = ({
@@ -53,7 +54,14 @@ export const TreeQueryError = ({
         />
       )}
       <Button asChild>
-        <Link to="/tree" search={{ origin }}>
+        <Link
+          to="/tree"
+          search={{
+            origin,
+            intervalInDays: DEFAULT_LISTING_INTERVAL_IN_DAYS,
+            treeSearch: '',
+          }}
+        >
           <FormattedMessage id="treeDetails.backToTrees" />
         </Link>
       </Button>

@@ -23,7 +23,7 @@
     "@date-fns/tz": "^1.4.1",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
-    "@hookform/resolvers": "^3.10.0",
+    "@hookform/resolvers": "^5.2.2",
     "@microlink/react-json-view": "^1.27.0",
     "@mui/material": "^6.5.0",
     "@mui/x-charts": "^7.29.1",
@@ -73,7 +73,7 @@
     "vaul": "^1.1.2",
     "vite": "^6.4.4",
     "vite-tsconfig-paths": "^5.1.4",
-    "zod": "^3.25.76",
+    "zod": "^4.6.6",
     "zustand": "^5.0.8"
   },
   "devDependencies": {
