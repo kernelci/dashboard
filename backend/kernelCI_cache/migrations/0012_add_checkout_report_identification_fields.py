@@ -1,7 +1,5 @@
 from django.db import connections, migrations, models
 
-from kernelCI import settings
-
 _TEMP_DEFAULT = "none"
 
 
@@ -31,9 +29,7 @@ def populate_checkout_fields(apps, schema_editor):
         return
 
     # Queries in kcidb for the missing data
-    kcidb_connection = (
-        connections["kcidb"] if settings.USE_DASHBOARD_DB else connections["default"]
-    )
+    kcidb_connection = connections["default"]
 
     checkout_ids = [checkout[1] for checkout in checkouts_to_update]
     placeholders = ",".join(["%s"] * len(checkout_ids))
