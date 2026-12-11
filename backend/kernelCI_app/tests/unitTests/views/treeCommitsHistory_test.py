@@ -459,6 +459,67 @@ class TestTreeCommitsHistoryList(SimpleTestCase):
     @patch(
         "kernelCI_app.views.treeCommitsHistory.get_tree_commit_history_hashes_aggregated"
     )
+    def test_partial_rollup_rereads_boots_and_tests_together(self, mock_aggregated):
+        self.mock_rollup.side_effect = None
+        self.mock_rollup.return_value = [
+            _rollup_row("abc123", is_boot=True, is_test=False, pass_tests=4)
+        ]
+
+        def aggregated(**kwargs):
+            if "builds" in kwargs["include_types"]:
+                return []
+            return [
+                {
+                    **_rollup_row("abc123", is_boot=True, is_test=False),
+                    "count": 1,
+                    "status": "PASS",
+                },
+                {**_rollup_row("abc123"), "count": 9, "status": "PASS"},
+            ]
+
+        mock_aggregated.side_effect = aggregated
+
+        request = self.factory.get(
+            self.url,
+            {"origin": "maestro", "commit_hashes": "abc123"},
+        )
+
+        response = self.view.get(request)
+
+        self.assertEqual(response.data[0]["boots"]["pass"], 1)
+        self.assertEqual(response.data[0]["tests"]["pass"], 9)
+        self.assertEqual(
+            [call.kwargs["include_types"] for call in mock_aggregated.call_args_list],
+            [["boots", "tests"], ["builds"]],
+        )
+
+    @patch(
+        "kernelCI_app.views.treeCommitsHistory.get_tree_commit_history_hashes_aggregated"
+    )
+    def test_repeated_test_type_is_counted_once(self, mock_aggregated):
+        self.mock_rollup.side_effect = None
+        self.mock_rollup.return_value = []
+        mock_aggregated.return_value = [
+            {**_rollup_row("abc123"), "count": 3, "status": "PASS"}
+        ]
+
+        request = self.factory.get(
+            self.url,
+            {
+                "origin": "maestro",
+                "commit_hashes": "abc123",
+                "types": "tests,tests",
+            },
+        )
+
+        response = self.view.get(request)
+
+        self.assertEqual(response.data[0]["tests"]["pass"], 3)
+        mock_aggregated.assert_called_once()
+
+    @patch(
+        "kernelCI_app.views.treeCommitsHistory.get_tree_commit_history_hashes_aggregated"
+    )
     def test_rollup_unsupported_filter_uses_aggregated_query(self, mock_aggregated):
         mock_aggregated.return_value = []
 

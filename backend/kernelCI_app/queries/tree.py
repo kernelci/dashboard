@@ -1025,7 +1025,10 @@ def get_tree_commit_history_hashes_aggregated(
     if include_boots and not include_tests:
         boot_filter = "\nAND (tests.path ='boot' OR tests.path LIKE 'boot.%%')"
     elif include_tests and not include_boots:
-        boot_filter = "\nAND (tests.path != 'boot' AND tests.path NOT LIKE 'boot.%%')"
+        boot_filter = (
+            "\nAND (tests.path IS NULL"
+            " OR (tests.path != 'boot' AND tests.path NOT LIKE 'boot.%%'))"
+        )
 
     tests_query = f"""
         SELECT
@@ -1564,32 +1567,27 @@ def get_tree_commits_history_rollup(
         f"SUM(tr.{field}) AS {field}" for field in ROLLUP_STATUS_FIELDS.values()
     )
 
-    # One row per checkout identity. The earliest start_time and every tag
-    # come from all of its checkouts. DISTINCT ON the latest checkout drops
-    # both. MATERIALIZED keeps this aggregate out of the rollup join.
+    # tree_tests_rollup has no checkout id. With two checkouts of a commit the
+    # counts, time, and tags cannot be tied to one, so that commit returns no
+    # rows and the view reads it from tests.
     query = f"""
-        WITH relevant_checkouts AS MATERIALIZED (
+        WITH relevant_checkouts AS (
             SELECT
                 c.git_commit_hash,
-                (ARRAY_AGG(
-                    c.git_commit_name ORDER BY c.start_time DESC NULLS LAST
-                ))[1] AS git_commit_name,
-                ARRAY_REMOVE(ARRAY_AGG(DISTINCT tag), NULL) AS git_commit_tags,
-                MIN(c.start_time) AS start_time,
+                c.git_commit_name,
+                c.git_commit_tags,
+                c.start_time,
                 c.tree_name,
                 c.git_repository_branch,
                 c.git_repository_url,
-                c.origin
+                c.origin,
+                COUNT(*) OVER (PARTITION BY c.git_commit_hash) AS checkouts
             FROM checkouts c
-            LEFT JOIN LATERAL UNNEST(c.git_commit_tags) AS tag ON true
             WHERE c.git_commit_hash = ANY(%(commit_hashes)s)
                 AND c.origin = %(origin_param)s
                 AND {checkout_clauses["git_branch_clause"]}
                 {tree_name_full_clause}
                 {git_url_full_clause}
-            GROUP BY
-                c.git_commit_hash, c.tree_name, c.git_repository_branch,
-                c.git_repository_url, c.origin
         )
         SELECT
             rc.git_commit_hash,
@@ -1617,6 +1615,7 @@ def get_tree_commits_history_rollup(
             AND tr.git_repository_branch IS NOT DISTINCT FROM rc.git_repository_branch
             AND tr.git_repository_url IS NOT DISTINCT FROM rc.git_repository_url
         )
+        WHERE rc.checkouts = 1
         GROUP BY
             rc.git_commit_hash, rc.git_commit_name, rc.git_commit_tags,
             rc.start_time, compiler_arch, config_name, known_issues, tr.is_boot
