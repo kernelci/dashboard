@@ -804,20 +804,28 @@ class TreeCommitsHistoryList(BaseTreeCommitsHistory):
             git_branch=params.git_branch,
             tree_name=params.tree_name,
         )
+        # A commit missing any requested type is read from tests once. Splitting
+        # that read per type drops NULL paths and counts a repeated type twice.
+        requested = set(test_types)
+        present = {kind: set() for kind in ("boots", "tests") if kind in requested}
+        for row in rollup:
+            kind = "boots" if row["is_boot"] else "tests"
+            if kind in present:
+                present[kind].add(row["git_commit_hash"])
+        covered = set(commit_hashes)
+        for hashes in present.values():
+            covered &= hashes
         rows = [
             {**row, "status": status, "count": row[field]}
             for row in rollup
-            if ("boots" if row["is_boot"] else "tests") in test_types
+            if row["git_commit_hash"] in covered
+            and ("boots" if row["is_boot"] else "tests") in requested
             for status, field in ROLLUP_STATUS_FIELDS.items()
             if row[field]
         ]
-        covered = {"boots": set(), "tests": set()}
-        for row in rollup:
-            covered["boots" if row["is_boot"] else "tests"].add(row["git_commit_hash"])
-        for test_type in test_types:
-            missing = [h for h in commit_hashes if h not in covered[test_type]]
-            if missing:
-                rows += aggregated(missing, [test_type])
+        missing = [commit for commit in commit_hashes if commit not in covered]
+        if missing:
+            rows += aggregated(missing, test_types)
         if "builds" in include_types:
             rows += aggregated(commit_hashes, ["builds"])
         return rows
