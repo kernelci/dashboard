@@ -5,6 +5,8 @@ class DatabaseRouter:
     """
 
     def allow_migrate(self, db, app_label, model_name=None, **hints):
+        if "target_db" in hints:
+            return db == hints["target_db"]
         if db == "default":
             return app_label != "kernelCI_cache"
         if model_name in ["notificationscheckout", "notificationsissue"]:
