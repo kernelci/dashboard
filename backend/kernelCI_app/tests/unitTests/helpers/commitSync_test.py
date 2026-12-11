@@ -866,7 +866,7 @@ class TestMirrorState:
 
 
 class TestMirrorGc:
-    def test_gc_command_keeps_promisor_pack(self, tmp_path):
+    def test_gc_command_keeps_promisor_pack(self, tmp_path, monkeypatch):
         repo, hashes = _linear_repo(tmp_path)
         mirror = tmp_path / "mirror"
         ensure_mirror(mirror)
@@ -879,8 +879,18 @@ class TestMirrorGc:
             if line.startswith("tree ")
         )
 
+        gc_limits = []
+        real_run_git = commitSync.run_git
+
+        def spy(*args, **kwargs):
+            if "gc" in args:
+                gc_limits.append(kwargs.get("memory_limit"))
+            return real_run_git(*args, **kwargs)
+
+        monkeypatch.setattr(commitSync, "run_git", spy)
         gc_mirror(mirror)
 
+        assert gc_limits == [4 * 1024**3]
         assert _run_git(mirror, "config", "--get", "repack.writeBitmaps") == "false"
         assert _object_exists(mirror, tip)
         assert not _object_exists(mirror, tree)

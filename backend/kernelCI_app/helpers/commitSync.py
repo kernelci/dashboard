@@ -21,6 +21,7 @@ from django.conf import settings
 from kernelCI_app.constants.tree_names import TREE_NAMES_FILENAME
 from kernelCI_app.helpers.commit_message_compression import message_to_bytea
 from kernelCI_app.helpers.gitCommit import (
+    GC_MEMORY_LIMIT_BYTES,
     CommitMetadata,
     CommitMetadataError,
     FetchFailedError,
@@ -289,6 +290,7 @@ def gc_mirror(repo_dir: Path) -> None:
             "--prune=now",
             timeout=GC_TIMEOUT_SECONDS,
             stream=True,
+            memory_limit=GC_MEMORY_LIMIT_BYTES,
         )
 
 

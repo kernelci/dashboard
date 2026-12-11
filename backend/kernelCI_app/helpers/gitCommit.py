@@ -18,6 +18,7 @@ import threading
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from functools import partial
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -350,16 +351,17 @@ def _kill_process_group(pid: int) -> None:
 
 
 # ponytail: RLIMIT_DATA caps heap, not the read-only mmap of packs, so git dies
-# at the allocation that would otherwise push the host into swap. Measured: a
-# fetch's index-pack peaks near 1 GB on a 3.7 GB pack. A gc repack of an 8.7 GB
-# mirror ran out of memory at 2 GB, so the cap is 3 GB.
+# at the allocation that would otherwise push the host into swap. A fetch's
+# index-pack peaks near 1 GB on a 3.7 GB pack, so fetches stay at 3 GB.
 GIT_MEMORY_LIMIT_BYTES = 3 * 1024**3
+# kcipf gc of 15.6M objects peaked at 3.31 GiB of heap. 4 GiB covers that and
+# the ~3.7 GiB estimate for 22M objects, and still stops short of RAM+swap
+# (7.6 GiB). Past this, raise the cap or the host.
+GC_MEMORY_LIMIT_BYTES = 4 * 1024**3
 
 
-def _limit_git_memory() -> None:
-    resource.setrlimit(
-        resource.RLIMIT_DATA, (GIT_MEMORY_LIMIT_BYTES, GIT_MEMORY_LIMIT_BYTES)
-    )
+def _limit_git_memory(limit: int = GIT_MEMORY_LIMIT_BYTES) -> None:
+    resource.setrlimit(resource.RLIMIT_DATA, (limit, limit))
 
 
 def stream_git_lines(repo_dir: Path, *args: str, timeout: int) -> Iterator[str]:
@@ -397,6 +399,7 @@ def run_git(
     stdin: bytes | None = None,
     stream: bool = False,
     extra_env: dict[str, str] | None = None,
+    memory_limit: int = GIT_MEMORY_LIMIT_BYTES,
 ) -> bytes:
     """Run git in repo_dir. With stream=True git writes straight to our console,
     so long fetches show their own progress; stdout is then not captured."""
@@ -417,7 +420,7 @@ def run_git(
         stderr=pipe,
         env=env,
         start_new_session=True,
-        preexec_fn=_limit_git_memory,
+        preexec_fn=partial(_limit_git_memory, memory_limit),
     )
     try:
         stdout, stderr_bytes = process.communicate(input=stdin, timeout=timeout)
