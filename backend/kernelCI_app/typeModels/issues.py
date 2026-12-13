@@ -17,10 +17,6 @@ from kernelCI_app.typeModels.databases import (
 )
 
 
-class IncidentInfo(BaseModel):
-    incidentsCount: int  # noqa: N815
-
-
 class IssueKeys(BaseModel):
     id: str
     version: int

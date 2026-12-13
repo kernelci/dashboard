@@ -1,20 +1,15 @@
 import json
 import os
-from datetime import timedelta
 from hashlib import sha256
 from typing import List, Optional, Union
 
 import yaml
-from django.utils import timezone
 
-from kernelCI_app.constants.general import DEFAULT_INTERVAL_IN_DAYS
 from kernelCI_app.helpers.logger import log_message
 from kernelCI_app.typeModels.common import GroupedStatus, StatusCount
 from kernelCI_app.typeModels.databases import DatabaseStatusValues
 from kernelCI_app.typeModels.issues import Issue, IssueDict
 from kernelCI_app.typeModels.treeListing import TestStatusCount
-
-DEFAULT_QUERY_TIME_INTERVAL = {"days": DEFAULT_INTERVAL_IN_DAYS}
 
 
 def create_issue_typed(
@@ -69,12 +64,6 @@ def extract_error_message(misc: Union[str, dict, None]):
     if error_message:
         return error_message
     return "unknown error"
-
-
-def get_query_time_interval(**kwargs):
-    if not kwargs:
-        return timezone.now() - timedelta(**DEFAULT_QUERY_TIME_INTERVAL)
-    return timezone.now() - timedelta(**kwargs)
 
 
 def get_error_body_response(reason: str) -> bytes:

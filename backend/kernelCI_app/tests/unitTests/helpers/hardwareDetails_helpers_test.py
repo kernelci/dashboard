@@ -12,7 +12,6 @@ from kernelCI_app.helpers.hardwareDetails import (
     decide_if_is_test_in_filter,
     format_issue_summary_for_response,
     generate_build_summary_typed,
-    generate_test_dict,
     generate_test_summary_typed,
     generate_tree_status_summary_dict,
     get_arch_summary_typed,
@@ -21,12 +20,10 @@ from kernelCI_app.helpers.hardwareDetails import (
     get_displayed_commit,
     get_filter_options,
     get_processed_issue_key,
-    get_tree_key,
     get_trees_with_selected_commit,
     get_validated_current_tree,
     handle_build,
     handle_build_history,
-    handle_build_summary,
     handle_test_history,
     handle_test_summary,
     handle_tree_status_summary,
@@ -238,20 +235,6 @@ class TestGetBuildTyped:
         assert result.issue_version == 1
 
 
-class TestGetTreeKey:
-    def test_get_tree_key(self):
-        """Test get_tree_key function."""
-        record = {
-            "build__checkout__tree_name": "mainline",
-            "build__checkout__git_repository_branch": "master",
-            "build__checkout__git_repository_url": "https://git.kernel.org",
-        }
-
-        result = get_tree_key(record)
-
-        assert result == "mainlinemasterhttps://git.kernel.org"
-
-
 class TestGetValidatedCurrentTree:
     @patch("kernelCI_app.helpers.hardwareDetails.DefaultRecordValues")
     @patch("kernelCI_app.helpers.hardwareDetails.get_current_record_tree_in_selection")
@@ -377,23 +360,6 @@ class TestGetCurrentRecordTreeInSelection:
         )
 
         assert result is None
-
-
-class TestGenerateTestDict:
-    def test_generate_test_dict(self):
-        """Test generate_test_dict function."""
-        result = generate_test_dict()
-
-        assert result["history"] == []
-        assert result["origins"] == {}
-        assert result["archSummary"] == {}
-        assert isinstance(result["platforms"], defaultdict)
-        assert result["platformsFailing"] == set()
-        assert isinstance(result["statusSummary"], defaultdict)
-        assert isinstance(result["failReasons"], defaultdict)
-        assert isinstance(result["configs"], defaultdict)
-        assert result["issues"] == {}
-        assert result["failedWithUnknownIssues"] == 0
 
 
 class TestGenerateBuildSummaryTyped:
@@ -865,44 +831,6 @@ class TestHandleBuildHistory:
         assert len(builds) == 1
         assert builds[0] == mock_build
         mock_get_build_typed.assert_called_once_with(record=record, tree_idx=1)
-
-
-class TestHandleBuildSummary:
-    @patch("kernelCI_app.helpers.hardwareDetails.get_build_typed")
-    @patch("kernelCI_app.helpers.hardwareDetails.process_issue")
-    def test_handle_build_summary(self, mock_process_issue, mock_get_build_typed):
-        """Test handle_build_summary function."""
-        mock_build = MagicMock()
-        mock_build.status = "PASS"
-        mock_build.config_name = "defconfig"
-        mock_build.architecture = "x86_64"
-        mock_build.compiler = "gcc"
-        mock_build.origin = "test"
-        mock_get_build_typed.return_value = mock_build
-
-        record = {"build_id": "build123"}
-        builds_summary = BuildSummary(
-            status=StatusCount(),
-            origins={},
-            architectures={},
-            configs={},
-            issues=[],
-            unknown_issues=0,
-        )
-        issue_dict = {}
-
-        handle_build_summary(
-            record=record,
-            builds_summary=builds_summary,
-            issue_dict=issue_dict,
-            tree_index=1,
-        )
-
-        assert builds_summary.status.PASS == 1
-        assert "defconfig" in builds_summary.configs
-        assert "x86_64" in builds_summary.architectures
-        assert "test" in builds_summary.origins
-        mock_process_issue.assert_called_once()
 
 
 class TestProcessIssue:

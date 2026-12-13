@@ -6,7 +6,6 @@ import requests
 from kernelCI_app.helpers.filters import FilterFields
 from kernelCI_app.tests.utils.client.baseClient import BaseClient
 from kernelCI_app.typeModels.treeDetails import (
-    DirectTreePathParameters,
     DirectTreeQueryParameters,
     TreeQueryParameters,
 )
@@ -112,9 +111,9 @@ class TreeClient(BaseClient):
         ],
         query: DirectTreeQueryParameters,
         filters: dict[FilterFields, Any] | None = None,
-        path_params: DirectTreePathParameters,
+        path_params: dict[str, str],
     ) -> requests.Response:
-        path = reverse(base_path, kwargs=path_params.model_dump())
+        path = reverse(base_path, kwargs=path_params)
         url = self.get_endpoint(path=path, query=query.model_dump(), filters=filters)
         return requests.get(url)
 

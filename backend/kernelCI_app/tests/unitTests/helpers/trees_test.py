@@ -1,11 +1,8 @@
 from datetime import datetime
 from unittest.mock import mock_open, patch
 
-import yaml
-
 from kernelCI_app.helpers.trees import (
     get_tree_file_data,
-    get_tree_url_to_name_map,
     make_tree_identifier_key,
     sanitize_tree,
 )
@@ -90,93 +87,6 @@ class TestGetTreeFileData:
         result = get_tree_file_data()
 
         assert result == {}
-
-
-class TestGetTreeUrlToNameMap:
-    @patch("kernelCI_app.helpers.trees.get_tree_file_data")
-    def test_get_tree_url_to_name_map_success(self, mock_get_data):
-        """Test get_tree_url_to_name_map with successful data."""
-        mock_get_data.return_value = {
-            "trees": {
-                "mainline": {
-                    "url": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git"
-                },
-                "stable": {
-                    "url": "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git"
-                },
-            }
-        }
-
-        result = get_tree_url_to_name_map()
-
-        expected = {
-            "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git": "mainline",
-            "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git": "stable",
-        }
-        assert result == expected
-
-    @patch("kernelCI_app.helpers.trees.get_tree_file_data")
-    def test_get_tree_url_to_name_map_empty_data(self, mock_get_data):
-        """Test get_tree_url_to_name_map with empty data."""
-        mock_get_data.return_value = {}
-
-        result = get_tree_url_to_name_map()
-
-        assert result == {}
-
-    @patch("kernelCI_app.helpers.trees.get_tree_file_data")
-    def test_get_tree_url_to_name_map_no_trees_key(self, mock_get_data):
-        """Test get_tree_url_to_name_map without trees key."""
-        mock_get_data.return_value = {"other": "data"}
-
-        result = get_tree_url_to_name_map()
-
-        assert result == {}
-
-    @patch("kernelCI_app.helpers.trees.get_tree_file_data")
-    def test_get_tree_url_to_name_map_missing_url(self, mock_get_data):
-        """Test get_tree_url_to_name_map with missing url in tree data."""
-        mock_get_data.return_value = {
-            "trees": {
-                "mainline": {"name": "mainline"},
-                "stable": {
-                    "url": "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git"
-                },
-            }
-        }
-
-        result = get_tree_url_to_name_map()
-
-        expected = {
-            "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git": "stable",
-        }
-        assert result == expected
-
-    @patch("kernelCI_app.helpers.trees.log_message")
-    @patch("kernelCI_app.helpers.trees.get_tree_file_data")
-    def test_get_tree_url_to_name_map_yaml_error(self, mock_get_data, mock_log_message):
-        """Test get_tree_url_to_name_map with YAML error."""
-        error = yaml.YAMLError("YAML parsing error")
-        mock_get_data.side_effect = error
-
-        result = get_tree_url_to_name_map()
-
-        assert result == {}
-        mock_log_message.assert_called_once_with(error)
-
-    @patch("kernelCI_app.helpers.trees.log_message")
-    @patch("kernelCI_app.helpers.trees.get_tree_file_data")
-    def test_get_tree_url_to_name_map_file_not_found(
-        self, mock_get_data, mock_log_message
-    ):
-        """Test get_tree_url_to_name_map with FileNotFoundError."""
-        error = FileNotFoundError("File not found")
-        mock_get_data.side_effect = error
-
-        result = get_tree_url_to_name_map()
-
-        assert result == {}
-        mock_log_message.assert_called_once_with(error)
 
 
 class TestSanitizeTree:

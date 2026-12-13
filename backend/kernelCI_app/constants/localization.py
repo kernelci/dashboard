@@ -25,8 +25,6 @@ class ClientStrings:
     PROXY_FORBIDDEN_DOMAIN = "Domain not allowed"
     PROXY_ERROR_FETCH = "Error fetching the resource"
     NO_ORIGIN_FOUND = "No origins found"
-    LOG_TABLE_NOT_FOUND = "Table with id 'list' not found"
-    LOG_TABLE_BODY_NOT_FOUND = "Table body not found"
     LOG_INVALID_TABLE_FORMAT = (
         "Invalid number of columns in table row (probably not a log website)"
     )
@@ -79,11 +77,6 @@ class DocStrings:
     METRICS_END_DAYS_AGO_DESCRIPTION = (
         "Exclusive UTC day offset for the end of a [start, end) metrics interval"
     )
-    DEFAULT_LISTING_STARTING_DATE_DESCRIPTION = (
-        "Starting date to calculate the search interval."
-        " Should be in ISO format such as 'YYYY-MM-DD HH:MM:SS'."
-        " If None, defaults to 'NOW()'"
-    )
 
     PROXY_URL_DESCRIPTION = "URL to the proxy"
 
@@ -131,8 +124,6 @@ class DocStrings:
         "matches only the platform filter, and only when no other registry "
         "field is set."
     )
-
-    LAB_LISTING_ORIGIN_DESCRIPTION = "Origin of the lab results"
 
     ISSUE_DETAILS_VERSION_DESCRIPTION = "Issue version"
 

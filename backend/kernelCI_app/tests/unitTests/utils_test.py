@@ -1,20 +1,16 @@
 import json
-from datetime import timedelta
 from unittest.mock import mock_open, patch
 
 import yaml
-from django.utils import timezone
 
 from kernelCI_app.typeModels.common import GroupedStatus, StatusCount
 from kernelCI_app.typeModels.issues import Issue
 from kernelCI_app.typeModels.treeListing import TestStatusCount
 from kernelCI_app.utils import (
-    DEFAULT_QUERY_TIME_INTERVAL,
     convert_issues_dict_to_list_typed,
     create_issue_typed,
     extract_error_message,
     get_error_body_response,
-    get_query_time_interval,
     group_status,
     is_boot,
     read_yaml_file,
@@ -220,28 +216,6 @@ class TestExtractErrorMessage:
         misc = '{"other_field": "value"}'
         result = extract_error_message(misc)
         assert result == "unknown error"
-
-
-class TestGetQueryTimeInterval:
-    @patch("kernelCI_app.utils.timezone.now")
-    def test_get_query_time_interval_no_kwargs(self, mock_now):
-        """Test get_query_time_interval with no kwargs."""
-        mock_now.return_value = timezone.datetime(2024, 1, 15, 12, 0, 0)
-
-        result = get_query_time_interval()
-
-        expected = mock_now.return_value - timedelta(**DEFAULT_QUERY_TIME_INTERVAL)
-        assert result == expected
-
-    @patch("kernelCI_app.utils.timezone.now")
-    def test_get_query_time_interval_with_kwargs(self, mock_now):
-        """Test get_query_time_interval with kwargs."""
-        mock_now.return_value = timezone.datetime(2024, 1, 15, 12, 0, 0)
-
-        result = get_query_time_interval(days=7, hours=12)
-
-        expected = mock_now.return_value - timedelta(days=7, hours=12)
-        assert result == expected
 
 
 class TestGetErrorBodyResponse:

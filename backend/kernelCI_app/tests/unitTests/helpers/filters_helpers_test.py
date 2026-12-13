@@ -28,8 +28,6 @@ from kernelCI_app.tests.unitTests.helpers.fixtures.filter_fixtures import (
     FILTER_DATA_SCENARIOS,
     FILTER_OBJECTS,
     MATCHING_ISSUE_FILTERS,
-    filter_params_with_exact_filter,
-    filter_params_with_filters,
     filter_params_with_invalid_op,
     mock_request,
     mock_request_with_filters,
@@ -490,56 +488,6 @@ class TestFilterParamsValidation:
         filter_params = FilterParams(mock_request(), process_body=False)
         with pytest.raises(InvalidComparisonOPError):
             filter_params.validate_comparison_op("invalid_op")
-
-
-class TestFilterParamsOperations:
-    def test_get_comparison_op_orm(self):
-        """Test get_comparison_op with orm type."""
-        filter_params = filter_params_with_exact_filter()
-        result = filter_params.get_comparison_op(filter_params.filters[0], "orm")
-        assert result == "exact"
-
-    def test_get_comparison_op_raw(self):
-        """Test get_comparison_op with raw type."""
-        filter_params = filter_params_with_exact_filter()
-        result = filter_params.get_comparison_op(filter_params.filters[0], "raw")
-        assert result == "="
-
-    def test_get_grouped_filters(self):
-        """Test get_grouped_filters method."""
-        filter_params = filter_params_with_filters()
-        grouped = filter_params.get_grouped_filters()
-        assert "test.status" in grouped
-        assert grouped["test.status"]["value"] == ["PASS", "FAIL"]
-
-    def test_get_grouped_filters_with_multiple_values_same_field(self):
-        """Test get_grouped_filters with multiple values for same field (else case)."""
-        filter_params = FilterParams(mock_request(), process_body=False)
-        filter_params.filters = [
-            {"field": "test.status", "value": "PASS", "comparison_op": "exact"},
-            {"field": "test.status", "value": "FAIL", "comparison_op": "exact"},
-            {"field": "test.status", "value": "SKIP", "comparison_op": "exact"},
-        ]
-
-        grouped = filter_params.get_grouped_filters()
-
-        assert "test.status" in grouped
-        assert grouped["test.status"]["value"] == ["PASS", "FAIL", "SKIP"]
-        assert grouped["test.status"]["comparison_op"] == "exact"
-
-    def test_get_grouped_filters_with_string_to_list_conversion(self):
-        """Test get_grouped_filters with string to list conversion (elif case)."""
-        filter_params = FilterParams(mock_request(), process_body=False)
-        filter_params.filters = [
-            {"field": "test.status", "value": "PASS", "comparison_op": "exact"},
-            {"field": "test.status", "value": "FAIL", "comparison_op": "exact"},
-        ]
-
-        grouped = filter_params.get_grouped_filters()
-
-        assert "test.status" in grouped
-        assert grouped["test.status"]["value"] == ["PASS", "FAIL"]
-        assert grouped["test.status"]["comparison_op"] == "exact"
 
 
 class TestBuildFilters:
