@@ -777,6 +777,20 @@ class TreeCommitsHistoryList(BaseTreeCommitsHistory):
             ),
         )
 
+        seen = {row["git_commit_hash"] for row in commit_history_list}
+        for commit_hash in commit_hashes:
+            if commit_hash in seen:
+                continue
+            missing = missing_tree(
+                origin=params.origin,
+                tree_name=params.tree_name,
+                git_branch=params.git_branch,
+                commit_hash=commit_hash,
+                git_url=params.git_url,
+            )
+            if missing is not None:
+                return missing
+
         results = self.aggregate_commits(commit_hashes, commit_history_list)
 
         try:
