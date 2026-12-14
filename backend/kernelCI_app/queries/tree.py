@@ -47,13 +47,18 @@ def resolve_checkout(
         tree = tree.filter(git_repository_url=git_url or None)
     branch = tree.filter(git_repository_branch=git_branch or None)
     checkout = branch
-    if commit_hash is not None:
+    if commit_hash is None:
+        # A null git_commit_hash is still a checkout. values_list().first()
+        # would return None and the report would call the branch a missing commit.
+        if checkout.exists():
+            return None, None
+    else:
         checkout = checkout.filter(
             Q(git_commit_hash=commit_hash) | Q(git_commit_tags__contains=[commit_hash])
         )
-    found = checkout.values_list("git_commit_hash", flat=True).first()
-    if found is not None:
-        return found, None
+        found = checkout.values_list("git_commit_hash", flat=True).first()
+        if found is not None:
+            return found, None
     if not tree.exists():
         return None, TreeNotFoundResponse(
             error=ClientStrings.TREE_NOT_FOUND, resource="tree"
