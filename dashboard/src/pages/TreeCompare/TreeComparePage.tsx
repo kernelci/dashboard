@@ -54,6 +54,7 @@ import {
   writeStoredStatusPairs,
 } from '@/utils/treeCompareDiff';
 
+import { CompareQueryError } from './CompareQueryError';
 import { CompareStatusPairFilter } from './components/CompareStatusPairFilter';
 import {
   CompareBootsFailuresTable,
@@ -213,6 +214,20 @@ const TreeComparePage = (): JSX.Element => {
     [statusPairs, testRows],
   );
 
+  const compareError = useCallback(
+    (error: Error | null): JSX.Element => (
+      <CompareQueryError
+        error={error}
+        treeName={treeName}
+        branch={branch}
+        origin={origin}
+        baseHash={resolvedBase}
+        compareHash={resolvedCompare}
+      />
+    ),
+    [branch, origin, resolvedBase, resolvedCompare, treeName],
+  );
+
   const tabs: ITabItem[] = useMemo(
     () => [
       {
@@ -228,6 +243,7 @@ const TreeComparePage = (): JSX.Element => {
             status={buildsDiffQuery.status}
             data={buildsDiffQuery.data}
             error={buildsDiffQuery.error}
+            customError={compareError(buildsDiffQuery.error)}
           >
             <CompareBuildsFailuresTable rows={filteredBuilds} />
           </QuerySwitcher>
@@ -246,6 +262,7 @@ const TreeComparePage = (): JSX.Element => {
             status={bootsDiffQuery.status}
             data={bootsDiffQuery.data}
             error={bootsDiffQuery.error}
+            customError={compareError(bootsDiffQuery.error)}
           >
             <CompareBootsFailuresTable rows={filteredBoots} />
           </QuerySwitcher>
@@ -264,6 +281,7 @@ const TreeComparePage = (): JSX.Element => {
             status={testsDiffQuery.status}
             data={testsDiffQuery.data}
             error={testsDiffQuery.error}
+            customError={compareError(testsDiffQuery.error)}
           >
             <CompareTestsGroupedTable rows={filteredTests} />
           </QuerySwitcher>
@@ -279,6 +297,7 @@ const TreeComparePage = (): JSX.Element => {
       buildsDiffQuery.status,
       filteredBoots,
       filteredBuilds,
+      compareError,
       filteredTests,
       testsDiffQuery.data,
       testsDiffQuery.error,
@@ -391,6 +410,7 @@ const TreeComparePage = (): JSX.Element => {
               status={compareQuery.status}
               data={compareQuery.data}
               error={compareQuery.error}
+              customError={compareError(compareQuery.error)}
             >
               {compareQuery.data && (
                 <CompareSummary

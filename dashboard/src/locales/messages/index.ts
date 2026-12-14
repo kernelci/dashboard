@@ -484,6 +484,10 @@ export const messages = {
     'treeCompare.matrix.pass': 'pass',
     'treeCompare.matrix.regressions': 'regressions',
     'treeCompare.matrix.tests': 'tests',
+    'treeCompare.missing.base':
+      'Base revision "{hash}" was not found in tree "{tree}", branch "{branch}", for origin "{origin}". Replace the base.',
+    'treeCompare.missing.compare':
+      'Compare revision "{hash}" was not found in tree "{tree}", branch "{branch}", for origin "{origin}". Replace the compare revision.',
     'treeCompare.needTwoRevisions':
       'Select two different revisions to compare. This tree needs at least two commits with results.',
     'treeCompare.openCompare': 'Compare revisions',
