@@ -1,5 +1,6 @@
 volumes:
     backend-data:
+    cron-metrics:
     dashboard-db-data:
 
 networks:
@@ -13,12 +14,14 @@ services:
             context: ./backend
         volumes:
             - backend-data:${BACKEND_VOLUME_DIR:-/volume_data}
+            - cron-metrics:/metrics/cron:ro
             - ./backend:/backend          # live reload: source mounted over image copy
         env_file: [.env]
         environment:
             - PYTHONOPTIMIZE=0            # required for runserver/reload to work correctly
             - DASHBOARD_VERSION=${DASHBOARD_VERSION:-local-dev}
             - SKIP_CRONJOBS=true
+            - PROMETHEUS_CRON_MULTIPROC_DIR=/metrics/cron
         networks: [private, public]
         ports: ["8000:8000"]
         command:
@@ -47,12 +50,14 @@ services:
             context: ./backend
         volumes:
             - backend-data:${BACKEND_VOLUME_DIR:-/volume_data}
+            - cron-metrics:/metrics/cron
             - ./backend:/backend
         env_file: [.env]
         environment:
             - PYTHONOPTIMIZE=0
             - SKIP_DB_SETUP=true
             - PROMETHEUS_METRICS_ENABLED=false
+            - PROMETHEUS_MULTIPROC_DIR=/metrics/cron
         networks: [private, public]
         entrypoint: "./utils/docker/backend_entrypoint.sh"
         command: ["crond", "-f", "-L", "/proc/1/fd/1"]

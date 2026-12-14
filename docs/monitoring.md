@@ -93,6 +93,10 @@ The monitoring system supports multi-worker Gunicorn deployments using Prometheu
 - Each Gunicorn worker writes metrics to shared files in a designated directory (`PROMETHEUS_MULTIPROC_DIR`).
 - A separate process (`utils/prometheus_aggregator.py`) reads these files and exposes aggregated metrics via HTTP.
 
+The cron service writes scheduled metrics, including `dashboard_visitors_by_request_count_total`, to the `cron-metrics` volume. The API mounts it read-only at `/metrics/cron`. The aggregator merges both directories on each scrape, so the existing `kernelci-backend` job includes scheduled metrics even though cron runs no HTTP server.
+
+Each service clears its own multiprocess files on startup. Restarting cron resets its counters. Restarting the API leaves cron samples intact. Keep the directories separate because both containers can use the same process IDs.
+
 ### Configuration
 
 #### Environment Variables
@@ -100,6 +104,7 @@ The monitoring system supports multi-worker Gunicorn deployments using Prometheu
 - `PROMETHEUS_METRICS_ENABLED`: Set to `true` to enable Prometheus metrics (default: `false`)
 - `PROMETHEUS_METRICS_PORT`: Port for the metrics aggregator (default: `8001`)
 - `PROMETHEUS_MULTIPROC_DIR`: Directory for multiprocess metric files (default: `/tmp/prometheus_multiproc_dir`)
+- `PROMETHEUS_CRON_MULTIPROC_DIR`: Optional second directory read by the API. Compose sets this and the cron service’s `PROMETHEUS_MULTIPROC_DIR` to `/metrics/cron`.
 
 ### Cronjob Healthchecks
 

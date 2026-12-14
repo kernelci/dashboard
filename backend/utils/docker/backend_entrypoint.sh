@@ -41,12 +41,15 @@ PROMETHEUS_MULTIPROC_DIR=${PROMETHEUS_MULTIPROC_DIR:-/tmp/prometheus_multiproc_d
 export PROMETHEUS_MULTIPROC_DIR
 mkdir -p "$PROMETHEUS_MULTIPROC_DIR"
 
+# Each service clears only its own files, including cron without an HTTP server.
+if [ "$PROMETHEUS_METRICS_ENABLED" = "true" ] || [ "${1:-}" = "crond" ]; then
+    rm -f "$PROMETHEUS_MULTIPROC_DIR"/*.db
+fi
+
 if [ "$PROMETHEUS_METRICS_ENABLED" = "true" ]; then
     echo "Initializing Prometheus metrics before Django startup..."
     PROMETHEUS_METRICS_PORT=${PROMETHEUS_METRICS_PORT:-8001}
     export PROMETHEUS_METRICS_PORT
-
-    rm -f $PROMETHEUS_MULTIPROC_DIR/*.db || true
 
     python3 utils/prometheus_aggregator.py &
 fi

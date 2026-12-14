@@ -8,6 +8,7 @@
 
 volumes:
     backend-data:
+    cron-metrics:
     static-data:
     dashboard-db-data:
 
@@ -63,8 +64,10 @@ services:
         environment:
             - DASHBOARD_VERSION=${DASHBOARD_VERSION:-unknown}
             - SKIP_CRONJOBS=true
+            - PROMETHEUS_CRON_MULTIPROC_DIR=/metrics/cron
         volumes:
             - backend-data:${BACKEND_VOLUME_DIR:-/volume_data}
+            - cron-metrics:/metrics/cron:ro
         restart: always
         mem_limit: 3g
         networks:
@@ -94,8 +97,10 @@ services:
         environment:
             - SKIP_DB_SETUP=true
             - PROMETHEUS_METRICS_ENABLED=false
+            - PROMETHEUS_MULTIPROC_DIR=/metrics/cron
         volumes:
             - backend-data:${BACKEND_VOLUME_DIR:-/volume_data}
+            - cron-metrics:/metrics/cron
         restart: always
         mem_limit: 3g
         networks:

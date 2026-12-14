@@ -1,5 +1,6 @@
 volumes:
     backend-data:
+    cron-metrics:
     runtime-data:
     static-data:
     dashboard-db-data:
@@ -15,11 +16,13 @@ services:
             context: ./backend
         volumes:
             - backend-data:${BACKEND_VOLUME_DIR:-/volume_data}
+            - cron-metrics:/metrics/cron:ro
         env_file:
             - .env
         environment:
             - DASHBOARD_VERSION=${DASHBOARD_VERSION:-local-dev}
             - SKIP_CRONJOBS=true
+            - PROMETHEUS_CRON_MULTIPROC_DIR=/metrics/cron
         networks:
             - private
             - public
@@ -59,11 +62,13 @@ services:
         image: ${IMAGE_REGISTRY:-ghcr.io}/${IMAGE_REPOSITORY:-local}/dashboard-backend:${IMAGE_TAG:-latest}
         volumes:
             - backend-data:${BACKEND_VOLUME_DIR:-/volume_data}
+            - cron-metrics:/metrics/cron
         env_file:
             - .env
         environment:
             - SKIP_DB_SETUP=true
             - PROMETHEUS_METRICS_ENABLED=false
+            - PROMETHEUS_MULTIPROC_DIR=/metrics/cron
         networks:
             - private
             - public
