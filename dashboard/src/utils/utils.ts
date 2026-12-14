@@ -14,7 +14,7 @@ import type { Status } from '@/types/database';
 import { valueOrEmpty } from '@/lib/string';
 
 import { UNKNOWN_STRING } from './constants/backend';
-import { groupStatus } from './status';
+import { groupStatusFromCounts } from './status';
 import { buildTreeBranch } from './table';
 
 export function formatDate(
@@ -60,15 +60,8 @@ export const sanitizeArchs = (
     return [];
   }
   return Object.entries(archs).map(([key, value]) => {
-    const { successCount, failedCount, inconclusiveCount } = groupStatus({
-      doneCount: value.DONE,
-      errorCount: value.ERROR,
-      failCount: value.FAIL,
-      missCount: value.MISS,
-      passCount: value.PASS,
-      skipCount: value.SKIP,
-      nullCount: value.NULL,
-    });
+    const { successCount, failedCount, inconclusiveCount } =
+      groupStatusFromCounts(value);
 
     return {
       arch: {
@@ -90,15 +83,8 @@ export const sanitizeConfigs = (
   }
 
   return Object.entries(configs).map(([key, value]) => {
-    const { successCount, failedCount, inconclusiveCount } = groupStatus({
-      doneCount: value.DONE,
-      errorCount: value.ERROR,
-      failCount: value.FAIL,
-      missCount: value.MISS,
-      passCount: value.PASS,
-      skipCount: value.SKIP,
-      nullCount: value.NULL,
-    });
+    const { successCount, failedCount, inconclusiveCount } =
+      groupStatusFromCounts(value);
 
     return {
       text: key,

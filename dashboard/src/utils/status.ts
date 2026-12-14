@@ -37,6 +37,19 @@ export function groupStatus(counts: GroupStatusCount): GroupedStatus {
   };
 }
 
+export function groupStatusFromCounts(counts: StatusCount = {}): GroupedStatus {
+  return {
+    successCount: counts.PASS ?? 0,
+    failedCount: counts.FAIL ?? 0,
+    inconclusiveCount:
+      (counts.DONE ?? 0) +
+      (counts.ERROR ?? 0) +
+      (counts.MISS ?? 0) +
+      (counts.SKIP ?? 0) +
+      (counts.NULL ?? 0),
+  };
+}
+
 export const getBuildStatusGroup = (
   buildStatus: AccordionItemBuilds['status'],
 ): StatusGroups => {
@@ -86,15 +99,7 @@ export const statusCountToRequiredStatusCount = (
 export const statusCountToShortStatusCount = (
   statusCount: StatusCount,
 ): ShortStatusCount => {
-  const groupedStatus = groupStatus({
-    passCount: statusCount.PASS,
-    failCount: statusCount.FAIL,
-    missCount: statusCount.MISS,
-    skipCount: statusCount.SKIP,
-    errorCount: statusCount.ERROR,
-    nullCount: statusCount.NULL,
-    doneCount: statusCount.DONE,
-  });
+  const groupedStatus = groupStatusFromCounts(statusCount);
 
   return {
     PASS: groupedStatus.successCount,

@@ -15,7 +15,7 @@ import { MemoizedSectionError } from '@/components/DetailsPages/SectionError';
 
 import type { TIssue } from '@/types/issues';
 
-import { groupStatus } from '@/utils/status';
+import { groupStatusFromCounts } from '@/utils/status';
 
 import { IssueTooltip } from './IssueTooltip';
 
@@ -35,15 +35,7 @@ const IssueSection = ({
     () =>
       data?.map(issue => {
         const counts = issue.incidents_info;
-        const groupedCount = groupStatus({
-          passCount: counts.PASS,
-          failCount: counts.FAIL,
-          nullCount: counts.NULL,
-          errorCount: counts.ERROR,
-          missCount: counts.MISS,
-          doneCount: counts.DONE,
-          skipCount: counts.SKIP,
-        });
+        const groupedCount = groupStatusFromCounts(counts);
         const totalCount =
           groupedCount.successCount +
           groupedCount.failedCount +

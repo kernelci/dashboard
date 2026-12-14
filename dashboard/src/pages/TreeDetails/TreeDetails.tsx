@@ -31,8 +31,6 @@ import { TableBody, TableCell, TableRow } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/Tooltip';
 import { TouchDetails } from '@/components/Tooltip/TouchDetails';
 
-import { GroupedTestStatus } from '@/components/Status/Status';
-
 import type { TFilter } from '@/types/general';
 
 import { mapFilterToReq } from '@/components/Tabs/Filters';
@@ -53,15 +51,13 @@ import type { UseTreeDetailsLazyLoadQueryArgs } from '@/hooks/useTreeDetailsLazy
 import { LoadingCircle } from '@/components/ui/loading-circle';
 
 import { useQueryInconsistencyInvalidator } from '@/hooks/useQueryInconsistencyInvalidator';
+import { useSummaryStatusCounts } from '@/hooks/useSummaryStatusCounts';
 
-import type { GroupedStatus } from '@/utils/status';
-import { groupStatus, statusCountToRequiredStatusCount } from '@/utils/status';
+import { statusCountToRequiredStatusCount } from '@/utils/status';
 
 import PageWithTitle from '@/components/PageWithTitle';
 
 import { MemoizedTreeHardwareDetailsOGTags } from '@/components/OpenGraphTags/TreeHardwareDetailsOGTags';
-
-import type { TabRightElementRecord } from '@/components/Tabs/Tabs';
 
 import type { TreeDetailsRouteFrom } from '@/types/tree/TreeDetails';
 import { treeDetailsFromMap } from '@/types/tree/TreeDetails';
@@ -296,70 +292,8 @@ const TreeDetails = ({
     treeDetailsLazyLoaded.summary.isPlaceholderData,
   ]);
 
-  const [buildStatusCount, bootStatusCount, testStatusCount]: [
-    GroupedStatus,
-    GroupedStatus,
-    GroupedStatus,
-  ] = useMemo(() => {
-    const { status: buildStatusSummary } = data?.summary.builds ?? {};
-    const { status: testStatusSummary } = data?.summary.tests ?? {};
-    const { status: bootStatusSummary } = data?.summary.boots ?? {};
-
-    const buildCount = groupStatus({
-      passCount: buildStatusSummary?.PASS,
-      failCount: buildStatusSummary?.FAIL,
-      doneCount: buildStatusSummary?.DONE,
-      errorCount: buildStatusSummary?.ERROR,
-      missCount: buildStatusSummary?.MISS,
-      skipCount: buildStatusSummary?.SKIP,
-      nullCount: buildStatusSummary?.NULL,
-    });
-
-    const bootCount = groupStatus({
-      passCount: bootStatusSummary?.PASS,
-      failCount: bootStatusSummary?.FAIL,
-      doneCount: bootStatusSummary?.DONE,
-      errorCount: bootStatusSummary?.ERROR,
-      missCount: bootStatusSummary?.MISS,
-      skipCount: bootStatusSummary?.SKIP,
-      nullCount: bootStatusSummary?.NULL,
-    });
-
-    const testCount = groupStatus({
-      passCount: testStatusSummary?.PASS,
-      failCount: testStatusSummary?.FAIL,
-      doneCount: testStatusSummary?.DONE,
-      errorCount: testStatusSummary?.ERROR,
-      missCount: testStatusSummary?.MISS,
-      skipCount: testStatusSummary?.SKIP,
-      nullCount: testStatusSummary?.NULL,
-    });
-
-    return [buildCount, bootCount, testCount];
-  }, [data?.summary.boots, data?.summary.builds, data?.summary.tests]);
-
-  const tabsCounts: TabRightElementRecord = useMemo(() => {
-    return {
-      testTab: (
-        <GroupedTestStatus
-          preCalculatedGroupedStatus={testStatusCount}
-          hideInconclusive
-        />
-      ),
-      bootTab: (
-        <GroupedTestStatus
-          preCalculatedGroupedStatus={bootStatusCount}
-          hideInconclusive
-        />
-      ),
-      buildTab: (
-        <GroupedTestStatus
-          preCalculatedGroupedStatus={buildStatusCount}
-          hideInconclusive
-        />
-      ),
-    };
-  }, [bootStatusCount, buildStatusCount, testStatusCount]);
+  const { buildStatusCount, bootStatusCount, testStatusCount, tabsCounts } =
+    useSummaryStatusCounts(data?.summary);
 
   const treeDetailsTitle = formatMessage(
     { id: 'title.treeDetails' },

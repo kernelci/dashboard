@@ -10,7 +10,7 @@ import StatusChartMemoized, {
 import type { TFilterObjectsKeys } from '@/types/general';
 import type { Summary } from '@/types/commonDetails';
 
-import { groupStatus } from '@/utils/status';
+import { groupStatusFromCounts } from '@/utils/status';
 
 interface IStatusCard {
   title: IBaseCard['title'];
@@ -31,25 +31,8 @@ const StatusCard = ({
   const { formatMessage } = useIntl();
 
   const groupedStatusCounts = useMemo(
-    () =>
-      groupStatus({
-        doneCount: statusCounts?.DONE,
-        errorCount: statusCounts?.ERROR,
-        failCount: statusCounts?.FAIL,
-        missCount: statusCounts?.MISS,
-        passCount: statusCounts?.PASS,
-        skipCount: statusCounts?.SKIP,
-        nullCount: statusCounts?.NULL,
-      }),
-    [
-      statusCounts?.DONE,
-      statusCounts?.ERROR,
-      statusCounts?.FAIL,
-      statusCounts?.MISS,
-      statusCounts?.NULL,
-      statusCounts?.PASS,
-      statusCounts?.SKIP,
-    ],
+    () => groupStatusFromCounts(statusCounts),
+    [statusCounts],
   );
 
   const totalCount = useMemo(() => {
