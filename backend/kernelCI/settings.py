@@ -266,7 +266,7 @@ else:
             ],
         ),
         (
-            "0 */6 * * *",
+            "5 5,11,17,23 * * *",
             "django.core.management.call_command",
             [
                 "recompute_hardware_daily",
@@ -274,7 +274,12 @@ else:
             ],
         ),
         (
-            "50 * * * *",
+            "5 1,8,13,20 * * *",
+            "django.core.management.call_command",
+            ["recompute_lab_daily", "--days=30"],
+        ),
+        (
+            "15 0,2-4,6-7,9-10,12,14-16,18-19,21-22 * * *",
             "django.core.management.call_command",
             [
                 "recompute_hardware_daily",
@@ -282,12 +287,7 @@ else:
             ],
         ),
         (
-            "10 */6 * * *",
-            "django.core.management.call_command",
-            ["recompute_lab_daily", "--days=30"],
-        ),
-        (
-            "20 * * * *",
+            "45 0,2-4,6-7,9-10,12,14-16,18-19,21-22 * * *",
             "django.core.management.call_command",
             ["recompute_lab_daily", "--days=1"],
         ),
