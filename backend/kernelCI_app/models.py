@@ -278,14 +278,26 @@ class CheckoutTree(models.Model):
         ]
 
 
-class LogUrlLookup(TextLookup):
+class LogUrlLookup(models.Model):
+    id = models.AutoField(primary_key=True)
+    value = models.TextField()
+
     class Meta:
         db_table = "lookup_log_url"
+        constraints = [
+            models.UniqueConstraint(Md5Text("value"), name="lookup_log_url_md5"),
+        ]
 
 
-class LogExcerptLookup(TextLookup):
+class LogExcerptLookup(models.Model):
+    id = models.AutoField(primary_key=True)
+    value = models.TextField()
+
     class Meta:
         db_table = "lookup_log_excerpt"
+        constraints = [
+            models.UniqueConstraint(Md5Text("value"), name="lookup_log_excerpt_md5"),
+        ]
 
 
 class PatchsetFilesLookup(models.Model):
@@ -390,6 +402,137 @@ class FactCheckouts(models.Model):
             ),
             models.Index(fields=["field_timestamp"], name="fact_checkouts__timestamp"),
             GinIndex(fields=["git_commit_tags"], name="fact_checkouts_commit_tags"),
+        ]
+
+
+class StatusIdField(models.CharField):
+    """PostgreSQL's single-byte "char" type."""
+
+    def db_type(self, connection):
+        return '"char"'
+
+
+class StatusLookup(models.Model):
+    id = StatusIdField(max_length=1, primary_key=True)
+    value = models.TextField(unique=True)
+
+    class Meta:
+        db_table = "lookup_status"
+
+
+class OriginLookup(TextLookup):
+    class Meta:
+        db_table = "lookup_origin"
+
+
+class ArchitectureLookup(TextLookup):
+    class Meta:
+        db_table = "lookup_architecture"
+
+
+class ConfigNameLookup(TextLookup):
+    class Meta:
+        db_table = "lookup_config_name"
+
+
+class CompilerLookup(TextLookup):
+    class Meta:
+        db_table = "lookup_compiler"
+
+
+class CommentLookup(models.Model):
+    id = models.AutoField(primary_key=True)
+    value = models.TextField()
+
+    class Meta:
+        db_table = "lookup_comment"
+        constraints = [
+            models.UniqueConstraint(Md5Text("value"), name="lookup_comment_md5"),
+        ]
+
+
+class CommandLookup(models.Model):
+    id = models.AutoField(primary_key=True)
+    value = models.TextField()
+
+    class Meta:
+        db_table = "lookup_command"
+        constraints = [
+            models.UniqueConstraint(Md5Text("value"), name="lookup_command_md5"),
+        ]
+
+
+class ConfigUrlLookup(models.Model):
+    id = models.AutoField(primary_key=True)
+    value = models.TextField()
+
+    class Meta:
+        db_table = "lookup_config_url"
+        constraints = [
+            models.UniqueConstraint(Md5Text("value"), name="lookup_config_url_md5"),
+        ]
+
+
+class OutputFilesLookup(models.Model):
+    id = models.AutoField(primary_key=True)
+    value = models.JSONField()
+
+    class Meta:
+        db_table = "lookup_output_files"
+        constraints = [
+            models.UniqueConstraint(Md5Text("value"), name="lookup_output_files_md5"),
+        ]
+
+
+def lookup_fk(model, *, db_index=False):
+    return models.ForeignKey(
+        model,
+        on_delete=models.PROTECT,
+        blank=True,
+        null=True,
+        db_index=db_index,
+        related_name="+",
+    )
+
+
+class FactBuilds(models.Model):
+    # Group columns by alignment. A stub build can have only its KCIDB id.
+    start_time = models.DateTimeField(blank=True, null=True)
+    field_timestamp = models.DateTimeField(
+        db_column="_timestamp", blank=True, null=True
+    )
+    duration = models.FloatField(blank=True, null=True)
+    misc = lookup_fk(MiscLookup)
+    id = models.AutoField(primary_key=True)
+    config_name = lookup_fk(ConfigNameLookup, db_index=True)
+    architecture = lookup_fk(ArchitectureLookup)
+    compiler = lookup_fk(CompilerLookup)
+    origin = lookup_fk(OriginLookup)
+    lab = lookup_fk(Labs)
+    checkout = lookup_fk(FactCheckouts, db_index=True)
+    log_url = lookup_fk(LogUrlLookup)
+    log_excerpt = lookup_fk(LogExcerptLookup)
+    output_files = lookup_fk(OutputFilesLookup)
+    input_files = lookup_fk(OutputFilesLookup)
+    config_url = lookup_fk(ConfigUrlLookup)
+    command = lookup_fk(CommandLookup)
+    comment = lookup_fk(CommentLookup)
+    status = lookup_fk(StatusLookup)
+    is_dummy = models.BooleanField(blank=True, null=True)
+    kci_id = models.TextField()
+
+    class Meta:
+        db_table = "fact_builds"
+        # Avoid the extra text_pattern_ops index Django adds for unique=True.
+        constraints = [
+            models.UniqueConstraint(fields=["kci_id"], name="fact_builds_kci_id"),
+        ]
+        indexes = [
+            models.Index(fields=["start_time"], name="fact_builds_start_time"),
+            models.Index(
+                fields=["origin", "start_time"], name="fact_builds_origin_start"
+            ),
+            models.Index(fields=["field_timestamp"], name="fact_builds__timestamp"),
         ]
 
 

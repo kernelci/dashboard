@@ -5,59 +5,14 @@ the newer one. A later null does not wipe a value already copied, which is also
 how a stub row (only kci_id) gets filled in.
 """
 
-from django.core.management.base import BaseCommand, CommandError
-from django.db import connection, transaction
-from django.db.utils import ProgrammingError
-from django.utils.dateparse import parse_datetime
+from kernelCI_app.management.sync_facts import SyncFactsCommand
 
-_TEXT_LOOKUPS = (
+_HASHED_LOOKUPS = (
     ("lookup_log_url", "log_url"),
     ("lookup_log_excerpt", "log_excerpt"),
-)
-
-_JSON_LOOKUPS = (
     ("lookup_misc", "misc"),
     ("lookup_patchset_files", "patchset_files"),
 )
-
-_BATCH = """
-    CREATE TEMP TABLE _fact_checkout_batch ON COMMIT DROP AS
-    SELECT *
-    FROM checkouts
-    WHERE (
-        %(since_ts)s::timestamptz IS NULL
-        OR _timestamp >= %(since_ts)s
-    )
-    AND (
-        %(since_interval)s::interval IS NULL
-        OR _timestamp >= NOW() - %(since_interval)s::interval
-    )
-    AND (
-        %(cursor_id)s::text IS NULL
-        OR (
-            %(cursor_ts)s::timestamptz IS NOT NULL
-            AND (
-                start_time < %(cursor_ts)s
-                OR (start_time = %(cursor_ts)s AND id < %(cursor_id)s)
-                OR start_time IS NULL
-            )
-        )
-        OR (
-            %(cursor_ts)s::timestamptz IS NULL
-            AND start_time IS NULL
-            AND id < %(cursor_id)s
-        )
-    )
-    ORDER BY start_time DESC NULLS LAST, id DESC
-    LIMIT %(batch_size)s
-"""
-
-_BOUNDARY = """
-    SELECT start_time, id
-    FROM _fact_checkout_batch
-    ORDER BY start_time ASC NULLS FIRST, id ASC
-    LIMIT 1
-"""
 
 # First non-null per column, then one tree row for that combination. A later
 # fill inserts a new row instead of rewriting a tree other checkouts still use.
@@ -84,7 +39,7 @@ _TREES = f"""
     )
     SELECT DISTINCT
         {_MERGED_TREE}
-    FROM _fact_checkout_batch b
+    FROM _fact_batch b
     LEFT JOIN fact_checkouts current ON current.kci_id = b.id
     LEFT JOIN checkout_trees existing ON existing.id = current.tree_id
     ON CONFLICT ON CONSTRAINT checkout_trees_identity DO NOTHING
@@ -93,7 +48,7 @@ _TREES = f"""
 _COMMITS = """
     INSERT INTO commits (git_commit_hash)
     SELECT DISTINCT git_commit_hash
-    FROM _fact_checkout_batch
+    FROM _fact_batch
     WHERE git_commit_hash IS NOT NULL
     ON CONFLICT (git_commit_hash) DO NOTHING
 """
@@ -104,7 +59,7 @@ _MESSAGES = """
         commits.id,
         split_part(b.git_commit_message, chr(10), 1),
         convert_to(b.git_commit_message, 'UTF8')
-    FROM _fact_checkout_batch b
+    FROM _fact_batch b
     JOIN commits ON commits.git_commit_hash = b.git_commit_hash
     WHERE b.git_commit_message IS NOT NULL
     ORDER BY commits.id, b.id
@@ -151,7 +106,7 @@ _FACT = f"""
         b.message_id,
         b.comment,
         b.git_commit_tags
-    FROM _fact_checkout_batch b
+    FROM _fact_batch b
     LEFT JOIN commits ON commits.git_commit_hash = b.git_commit_hash
     LEFT JOIN fact_checkouts current ON current.kci_id = b.id
     LEFT JOIN checkout_trees existing ON existing.id = current.tree_id
@@ -160,8 +115,8 @@ _FACT = f"""
             {_MERGED_TREE}
     ) merged ON true
     LEFT JOIN checkout_trees tree_row ON {_TREE_MATCH}
-    LEFT JOIN lookup_log_url log_url ON log_url.value = b.log_url
-    LEFT JOIN lookup_log_excerpt log_excerpt ON log_excerpt.value = b.log_excerpt
+    LEFT JOIN lookup_log_url log_url ON md5(log_url.value) = md5(b.log_url)
+    LEFT JOIN lookup_log_excerpt log_excerpt ON md5(log_excerpt.value) = md5(b.log_excerpt)
     LEFT JOIN lookup_misc misc ON md5(misc.value::text) = md5(b.misc::text)
     LEFT JOIN lookup_patchset_files patchset_files
         ON md5(patchset_files.value::text) = md5(b.patchset_files::text)
@@ -203,105 +158,8 @@ _FACT = f"""
 """
 
 
-def _text_insert(table: str, column: str) -> str:
-    return f"""
-        INSERT INTO {table} (value)
-        SELECT DISTINCT {column}
-        FROM _fact_checkout_batch
-        WHERE {column} IS NOT NULL
-        ON CONFLICT (value) DO NOTHING
-    """
-
-
-def _json_insert(table: str, column: str) -> str:
-    return f"""
-        INSERT INTO {table} (value)
-        SELECT DISTINCT ON (md5({column}::text)) {column}
-        FROM _fact_checkout_batch
-        WHERE {column} IS NOT NULL
-        ON CONFLICT ((md5((value)::text))) DO NOTHING
-    """
-
-
-def _since_params(since: str | None) -> dict:
-    if not since:
-        return {"since_ts": None, "since_interval": None}
-    parsed = parse_datetime(since)
-    if parsed is not None:
-        return {"since_ts": parsed, "since_interval": None}
-    return {"since_ts": None, "since_interval": since}
-
-
-class Command(BaseCommand):
+class Command(SyncFactsCommand):
     help = "Copy checkouts into fact_checkouts, newest start_time first"
-
-    def add_arguments(self, parser):
-        parser.add_argument(
-            "--since",
-            help=(
-                "Only rows with _timestamp at or after this ISO timestamp, "
-                "or an interval such as '2 hours' (now minus that interval)"
-            ),
-        )
-        parser.add_argument(
-            "--batch-size",
-            type=int,
-            default=10000,
-            help="Rows per batch (default 10000)",
-        )
-
-    def handle(self, *args, **options):
-        batch_size = options["batch_size"]
-        if batch_size < 1:
-            raise CommandError("--batch-size must be >= 1")
-        params = _since_params(options["since"])
-        if params["since_interval"] is not None:
-            self._check_interval(params["since_interval"])
-
-        total = 0
-        cursor_ts = None
-        cursor_id = None
-        while True:
-            count, cursor_ts, cursor_id = self._sync_batch(
-                params, batch_size, cursor_ts, cursor_id
-            )
-            total += count
-            if count < batch_size:
-                break
-        self.stdout.write(f"Synced {total} checkouts")
-
-    def _check_interval(self, interval: str) -> None:
-        try:
-            with transaction.atomic(), connection.cursor() as cursor:
-                cursor.execute("SELECT %s::interval", [interval])
-        except ProgrammingError as exc:
-            raise CommandError(f"Invalid --since value: {interval}") from exc
-
-    def _sync_batch(self, since: dict, batch_size: int, cursor_ts, cursor_id):
-        params = {
-            **since,
-            "batch_size": batch_size,
-            "cursor_ts": cursor_ts,
-            "cursor_id": cursor_id,
-        }
-        with transaction.atomic(), connection.cursor() as cursor:
-            cursor.execute("DROP TABLE IF EXISTS _fact_checkout_batch")
-            cursor.execute(_BATCH, params)
-            cursor.execute("SELECT count(*) FROM _fact_checkout_batch")
-            count = cursor.fetchone()[0]
-            if count == 0:
-                return 0, None, None
-            cursor.execute(_BOUNDARY)
-            next_ts, next_id = cursor.fetchone()
-            if next_id == cursor_id:
-                raise CommandError("batch did not advance")
-            for table, column in _TEXT_LOOKUPS:
-                cursor.execute(_text_insert(table, column))
-            for table, column in _JSON_LOOKUPS:
-                cursor.execute(_json_insert(table, column))
-            cursor.execute(_TREES)
-            cursor.execute(_COMMITS)
-            cursor.execute(_MESSAGES)
-            cursor.execute(_FACT)
-            self.stdout.write(f"batch {count}")
-            return count, next_ts, next_id
+    source = "checkouts"
+    hashed_lookups = _HASHED_LOOKUPS
+    statements = (_TREES, _COMMITS, _MESSAGES, _FACT)

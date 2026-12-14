@@ -301,6 +301,11 @@ else:
             "django.core.management.call_command",
             ["sync_fact_checkouts", "--since", "2 hours"],
         ),
+        (
+            "30 * * * *",
+            "django.core.management.call_command",
+            ["sync_fact_builds", "--since", "2 hours"],
+        ),
     ]
 
 # Email settings for SMTP backend
