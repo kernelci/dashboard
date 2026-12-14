@@ -334,6 +334,7 @@ export const messages = {
     'labDetails.fillOf': '{filled} of {total}',
     'labDetails.fullLog': 'Full log',
     'labDetails.logExcerpt': 'Log excerpt',
+    'labDetails.notFound': 'Lab not found',
     'labDetails.other': 'Other',
     'labDetails.selectTreeMessage':
       'Please select one or more trees from the table above to view detailed information about builds, boots, and tests for this lab.',
