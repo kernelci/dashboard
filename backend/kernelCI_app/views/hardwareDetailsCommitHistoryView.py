@@ -11,7 +11,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from kernelCI_app.constants.localization import ClientStrings
-from kernelCI_app.helpers.errorHandling import create_api_error_response
+from kernelCI_app.helpers.errorHandling import (
+    POST_BODY_ERRORS,
+    create_api_error_response,
+    create_post_body_error_response,
+)
 from kernelCI_app.helpers.logger import log_message
 from kernelCI_app.helpers.trees import make_tree_identifier_key
 from kernelCI_app.queries.hardware import get_hardware_commit_history
@@ -85,16 +89,8 @@ class HardwareDetailsCommitHistoryView(APIView):
                 int(post_body.startTimestampInSeconds), timezone.utc
             )
             commit_heads = post_body.commitHeads
-        except ValidationError as e:
-            return Response(data=e.json(), status=HTTPStatus.BAD_REQUEST)
-        except json.JSONDecodeError:
-            return create_api_error_response(
-                error_message=ClientStrings.INVALID_JSON_BODY
-            )
-        except (ValueError, TypeError):
-            return create_api_error_response(
-                error_message=ClientStrings.INVALID_TIMESTAMP
-            )
+        except POST_BODY_ERRORS as e:
+            return create_post_body_error_response(e)
 
         commit_history_data = get_hardware_commit_history(
             origin=origin,

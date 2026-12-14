@@ -1,4 +1,3 @@
-import json
 from collections import defaultdict
 from datetime import datetime
 from http import HTTPStatus
@@ -15,7 +14,11 @@ from rest_framework.views import APIView
 from kernelCI_app.constants.general import UNKNOWN_STRING
 from kernelCI_app.constants.hardwareDetails import make_tree_key
 from kernelCI_app.constants.localization import ClientStrings
-from kernelCI_app.helpers.errorHandling import create_api_error_response
+from kernelCI_app.helpers.errorHandling import (
+    POST_BODY_ERRORS,
+    create_api_error_response,
+    create_post_body_error_response,
+)
 from kernelCI_app.helpers.filters import (
     FilterParams,
     is_filtered_out,
@@ -499,21 +502,9 @@ class HardwareDetailsSummary(APIView):
     def _validate_request(self, request) -> Response | None:
         try:
             unstable_parse_post_body(instance=self, request=request)
-        except ValidationError as e:
-            return Response(data=e.json(), status=HTTPStatus.BAD_REQUEST)
-        except json.JSONDecodeError:
-            return Response(
-                data={"error": ClientStrings.INVALID_JSON_BODY},
-                status=HTTPStatus.BAD_REQUEST,
-            )
-        except (ValueError, TypeError) as e:
-            return Response(
-                data={
-                    "error": ClientStrings.INVALID_TIMESTAMP,
-                    "exception": str(e),
-                },
-                status=HTTPStatus.BAD_REQUEST,
-            )
+        except POST_BODY_ERRORS as e:
+            # Only the summary endpoint echoes the timestamp exception text.
+            return create_post_body_error_response(e, include_exception_detail=True)
 
         if not self.valid_filter_status():
             return create_api_error_response(
