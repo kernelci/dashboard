@@ -388,7 +388,6 @@ class FactCheckouts(models.Model):
                 fields=["tree", "start_time"],
                 name="fact_checkouts_tree_start",
             ),
-            models.Index(fields=["field_timestamp"], name="fact_checkouts__timestamp"),
             GinIndex(fields=["git_commit_tags"], name="fact_checkouts_commit_tags"),
         ]
 
