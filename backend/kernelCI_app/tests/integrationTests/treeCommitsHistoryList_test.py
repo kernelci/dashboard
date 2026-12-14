@@ -21,8 +21,8 @@ def request_data(query: dict) -> tuple[Response, dict]:
     [
         (
             {"origin": "maestro", "commit_hashes": "invalid_hash"},
-            HTTPStatus.OK,
-            False,
+            HTTPStatus.NOT_FOUND,
+            True,
         ),
         (
             {"origin": "maestro"},
