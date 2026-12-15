@@ -22,10 +22,11 @@ DATABASES = {
 }
 
 
-# Disable migrations for faster tests
+# Skip migrations for faster tests. kernelCI_cache still runs: 0014 creates
+# the notification tables on default, and building tables from the models cannot.
 class DisableMigrations:
     def __contains__(self, item):
-        return True
+        return item != "kernelCI_cache"
 
     def __getitem__(self, item):
         return None

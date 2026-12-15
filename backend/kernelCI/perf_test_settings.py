@@ -6,6 +6,6 @@ Inherits from test_settings but enables migrations for proper database setup.
 
 from kernelCI.test_settings import *  # noqa: F403, F401
 
-# test_settings disables every migration. Perf tests need the real schema,
-# including the notification tables on the default database.
+# test_settings skips migrations except kernelCI_cache. Perf tests need the
+# real schema for every app.
 MIGRATION_MODULES = {}

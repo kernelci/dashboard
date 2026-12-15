@@ -289,8 +289,8 @@ The commands also set `DJANGO_SETTINGS_MODULE=kernelCI.test_settings` explicitly
 `--use-local-db` flag alone is not enough: `pytest-django` reads the `DJANGO_SETTINGS_MODULE`
 ini option from `pyproject.toml` (`kernelCI.settings`) and configures Django before
 `conftest.py` can switch it. `test_settings` points the `default` database at the test
-Postgres (`kcidb_test` on `test_db`) and disables migrations, which is what the
-DB-backed tests expect.
+Postgres (`kcidb_test` on `test_db`) and skips migrations except `kernelCI_cache`, so
+`0014` creates the notification tables the DB-backed tests use.
 
 ### Running Specific Tests
 
