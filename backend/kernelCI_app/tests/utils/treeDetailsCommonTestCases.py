@@ -1,5 +1,4 @@
 from kernelCI_app.typeModels.treeDetails import (
-    DirectTreePathParameters,
     DirectTreeQueryParameters,
     TreeQueryParameters,
 )
@@ -15,9 +14,11 @@ UNEXISTENT_TREE = {
     },
     "direct_params": {
         "query": DirectTreeQueryParameters(origin="maestro"),
-        "path": DirectTreePathParameters(
-            tree_name="android", git_branch="android-mainline", commit_hash="invalid id"
-        ),
+        "path": {
+            "tree_name": "android",
+            "git_branch": "android-mainline",
+            "commit_hash": "invalid id",
+        },
     },
 }
 
@@ -26,9 +27,7 @@ INVALID_QUERY_PARAMS = {
     "params": {"query": TreeQueryParameters(origin="", git_url="", git_branch="")},
     "direct_params": {
         "query": DirectTreeQueryParameters(origin=" "),
-        "path": DirectTreePathParameters(
-            tree_name=" ", git_branch=" ", commit_hash=" "
-        ),
+        "path": {"tree_name": " ", "git_branch": " ", "commit_hash": " "},
     },
 }
 
@@ -45,11 +44,11 @@ ANDROID_MAESTRO_MAINLINE = {
     },
     "direct_params": {
         "query": DirectTreeQueryParameters(origin="maestro"),
-        "path": DirectTreePathParameters(
-            tree_name="android",
-            git_branch="android-mainline",
-            commit_hash="fdf4d20b86285d7b4d1c2d3349a1bd1bc41b24ba",
-        ),
+        "path": {
+            "tree_name": "android",
+            "git_branch": "android-mainline",
+            "commit_hash": "fdf4d20b86285d7b4d1c2d3349a1bd1bc41b24ba",
+        },
     },
 }
 
@@ -71,11 +70,11 @@ NEXT_PENDING_FIXES_BROONIE = {
     },
     "direct_params": {
         "query": DirectTreeQueryParameters(origin="broonie"),
-        "path": DirectTreePathParameters(
-            tree_name="next",
-            git_branch="pending-fixes",
-            commit_hash="33040a50cdaec186c13ef3f7b9c9b668d8e32637",
-        ),
+        "path": {
+            "tree_name": "next",
+            "git_branch": "pending-fixes",
+            "commit_hash": "33040a50cdaec186c13ef3f7b9c9b668d8e32637",
+        },
     },
 }
 
@@ -98,10 +97,10 @@ BROONIE_MISC_BROONIE = {
     },
     "direct_params": {
         "query": DirectTreeQueryParameters(origin="maestro"),
-        "path": DirectTreePathParameters(
-            tree_name="broonie-misc",
-            git_branch="for-kernelci",
-            commit_hash="4b60a3c25e8793adfb1d92f8e4888321ae416fed",
-        ),
+        "path": {
+            "tree_name": "broonie-misc",
+            "git_branch": "for-kernelci",
+            "commit_hash": "4b60a3c25e8793adfb1d92f8e4888321ae416fed",
+        },
     },
 }

@@ -1,7 +1,6 @@
 import json
 import os
 
-import typing_extensions
 import yaml
 from django.conf import settings
 
@@ -35,29 +34,6 @@ def get_tree_file_data() -> dict[str, dict[str, str]]:
             trees_from_file = yaml.safe_load(file)
 
     return trees_from_file if trees_from_file is not None else {}
-
-
-@typing_extensions.deprecated(
-    "Only use this function when the tree-names.yaml file is solidified and ready to be used.",
-    category=None,
-)
-def get_tree_url_to_name_map() -> dict[str, str]:
-    """Returns a dictionary mapping tree URLs to their tree names
-    from the tree names file."""
-    url_to_name = {}
-    try:
-        file_data = get_tree_file_data()
-
-        # From: {"trees": {"tree1": {"url": "url1"}, "tree2": {"url": "url2"}}}
-        # To: {"url1": "tree1", "url2": "tree2"}
-        if file_data and "trees" in file_data:
-            for tree_name, tree_data in file_data["trees"].items():
-                if "url" in tree_data:
-                    url_to_name[tree_data["url"]] = tree_name
-    except (yaml.YAMLError, FileNotFoundError) as e:
-        log_message(e)
-
-    return url_to_name
 
 
 def sanitize_tree(

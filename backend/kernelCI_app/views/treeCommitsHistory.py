@@ -71,8 +71,6 @@ class BaseTreeCommitsHistory(APIView):
         self.filterBuildDurationMax = self.filterParams.filterBuildDurationMax
         self.filterBootStatus = self.filterParams.filterBootStatus
         self.filterTestStatus = self.filterParams.filterTestStatus
-        self.filterTreeDetailsConfigs = self.filterParams.filterConfigs
-        self.filterTreeDetailsCompiler = self.filterParams.filterCompiler
         self.filterArchitecture = self.filterParams.filterArchitecture
         self.filterHardware = self.filterParams.filterHardware
         self.filterTestPath = self.filterParams.filterTestPath
@@ -197,43 +195,6 @@ class BaseTreeCommitsHistory(APIView):
         self.processed_tests.add(test_id)
         label = test_status.lower()
         self.commit_hashes[commit_hash]["tests_count"][label] += 1
-
-    def _pass_in_global_filters(self, row: dict) -> bool:
-        hardware_compatibles = [UNKNOWN_STRING]
-        architecture = UNKNOWN_STRING
-        compiler = UNKNOWN_STRING
-        config_name = UNKNOWN_STRING
-
-        if row["hardware_compatibles"] is not None:
-            hardware_compatibles = row["hardware_compatibles"]
-        if row["architecture"] is not None:
-            architecture = row["architecture"]
-        if row["compiler"] is not None:
-            compiler = row["compiler"]
-        if row["config_name"] is not None:
-            config_name = row["config_name"]
-
-        if (
-            (
-                len(self.filterHardware) > 0
-                and (not self.filterHardware.intersection(hardware_compatibles))
-            )
-            or (
-                len(self.filterArchitecture) > 0
-                and (architecture not in self.filterArchitecture)
-            )
-            or (
-                len(self.filterTreeDetailsCompiler) > 0
-                and (compiler not in self.filterTreeDetailsCompiler)
-            )
-            or (
-                len(self.filterTreeDetailsConfigs) > 0
-                and (config_name not in self.filterTreeDetailsConfigs)
-            )
-        ):
-            return False
-
-        return True
 
     def _process_tests(self, row: dict) -> None:
         test_id = row["test_id"]

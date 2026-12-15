@@ -21,8 +21,6 @@ from kernelCI_app.typeModels.issues import (
 )
 from kernelCI_app.utils import get_error_body_response
 
-NULL_STRINGS = set(["null", UNKNOWN_STRING, "NULL"])
-
 
 def is_valid_status(status: str) -> bool:
     return status.upper() in {*StatusChoices, "NULL"}
@@ -329,17 +327,8 @@ class FilterParams:
 
     filter_reg = re.compile(r"^(.*)_\[(.*)\]$")
     filter_param_prefix = "filter_"
-    comparison_op_type_idx = {"orm": 0, "raw": 1}
 
-    comparison_ops = {
-        "exact": ["exact", "="],
-        "in": ["in", "IN"],
-        "gt": ["gt", ">"],
-        "gte": ["gte", ">="],
-        "lt": ["lt", "<"],
-        "lte": ["lte", "<="],
-        "like": ["like", "LIKE"],
-    }
+    comparison_ops = {"exact", "in", "gt", "gte", "lt", "lte", "like"}
 
     string_like_filters = ["boot.path", "test.path"]
 
@@ -632,32 +621,10 @@ class FilterParams:
         )
 
     def validate_comparison_op(self, op):
-        if op not in self.comparison_ops.keys():
+        if op not in self.comparison_ops:
             raise InvalidComparisonOPError(
                 f"Filter with invalid comparison operator `{op}` found`"
             )
-
-    def get_comparison_op(self, filter, op_type="orm"):
-        idx = self.comparison_op_type_idx[op_type]
-        return self.comparison_ops[filter["comparison_op"]][idx]
-
-    def get_grouped_filters(self):
-        grouped_filters = {}
-
-        for f in self.filters:
-            field = f["field"]
-            value = f["value"]
-            if field not in grouped_filters:
-                grouped_filters[field] = f
-            elif type(grouped_filters[field]["value"]) is str:
-                grouped_filters[field]["value"] = [
-                    grouped_filters[field]["value"],
-                    value,
-                ]
-            else:
-                grouped_filters[field]["value"].append(value)
-
-        return grouped_filters
 
     def is_build_filtered_out(
         self,

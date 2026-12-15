@@ -178,18 +178,6 @@ FILTER_OBJECTS = {
 }
 
 
-def filter_params_with_filters():
-    """FilterParams with pre-configured filters."""
-    request = MagicMock(spec=HttpRequest)
-    request.GET = QueryDict()
-    filter_params = FilterParams(request, process_body=False)
-    filter_params.filters = [
-        {"field": "test.status", "value": "PASS", "comparison_op": "exact"},
-        {"field": "test.status", "value": "FAIL", "comparison_op": "exact"},
-    ]
-    return filter_params
-
-
 def filter_params_with_invalid_op():
     """FilterParams with invalid comparison operator."""
     request = MagicMock(spec=HttpRequest)
@@ -198,13 +186,4 @@ def filter_params_with_invalid_op():
     filter_params.filters = [
         {"field": "test.status", "value": "PASS", "comparison_op": "invalid_op"}
     ]
-    return filter_params
-
-
-def filter_params_with_exact_filter():
-    """FilterParams with exact filter."""
-    request = MagicMock(spec=HttpRequest)
-    request.GET = QueryDict()
-    filter_params = FilterParams(request, process_body=False)
-    filter_params.filters = [{"comparison_op": "exact"}]
     return filter_params
