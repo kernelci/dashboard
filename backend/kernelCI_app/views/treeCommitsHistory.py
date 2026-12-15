@@ -626,8 +626,8 @@ class TreeCommitsHistoryList(BaseTreeCommitsHistory):
             count = instance["count"]
             commit_hash = instance["git_commit_hash"]
             commit_name = instance["git_commit_name"]
-            status = instance["status"]
-            config = instance["config_name"]
+            status = instance["status"] or NULL_STATUS
+            config = instance["config_name"] or UNKNOWN_STRING
             lab = instance["lab"]
             (compiler, architecture) = [
                 (val or UNKNOWN_STRING).strip(" []'")
@@ -635,7 +635,6 @@ class TreeCommitsHistoryList(BaseTreeCommitsHistory):
             ]
             known_issues = instance["known_issues"]
             start_time = instance["start_time"]
-            status = instance["status"]
             commit_tags = set(instance["git_commit_tags"] or [])
             known_issues = set(
                 [parse_issue(issue) for issue in (instance["known_issues"] or [])]

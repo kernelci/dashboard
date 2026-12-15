@@ -4,6 +4,8 @@ from unittest.mock import patch
 from django.test import SimpleTestCase
 from rest_framework.test import APIRequestFactory
 
+from kernelCI_app.constants.general import UNKNOWN_STRING
+from kernelCI_app.typeModels.databases import NULL_STATUS
 from kernelCI_app.views.treeCommitsHistory import (
     TreeCommitsHistory,
     TreeCommitsHistoryDirect,
@@ -394,6 +396,40 @@ class TestTreeCommitsHistoryList(SimpleTestCase):
         self.assertEqual((tests["fail"], tests["skip"], tests["null"]), (10, 2, 1))
         self.assertEqual(response.data[0]["boots"]["pass"], 0)
         mock_aggregated.assert_not_called()
+
+    @patch(
+        "kernelCI_app.views.treeCommitsHistory.get_tree_commit_history_hashes_aggregated"
+    )
+    def test_null_status_and_unknown_config_match_with_or_without_boots(
+        self, mock_aggregated
+    ):
+        self.mock_rollup.side_effect = None
+        self.mock_rollup.return_value = [
+            _rollup_row("abc123", config_name=UNKNOWN_STRING, null_tests=1)
+        ]
+        mock_aggregated.return_value = [
+            {
+                **_rollup_row("abc123", config_name=None),
+                "count": 1,
+                "status": None,
+            }
+        ]
+        params = {
+            "origin": "maestro",
+            "commit_hashes": "abc123",
+            "filter_test.status": NULL_STATUS,
+            "filter_config_name": UNKNOWN_STRING,
+        }
+
+        tests_only = self.view.get(
+            self.factory.get(self.url, {**params, "types": "tests"})
+        )
+        with_boots = self.view.get(
+            self.factory.get(self.url, {**params, "types": "tests,boots"})
+        )
+
+        self.assertEqual(tests_only.data[0]["tests"]["null"], 1)
+        self.assertEqual(with_boots.data[0]["tests"]["null"], 1)
 
     @patch(
         "kernelCI_app.views.treeCommitsHistory.get_tree_commit_history_hashes_aggregated"
