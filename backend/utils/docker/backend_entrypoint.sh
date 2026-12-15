@@ -48,13 +48,20 @@ chmod +x ./setup-dashboard-db.sh
 ./setup-dashboard-db.sh
 
 
-# Assure that the sqlite folder exists and export the variable for crond
+# Tree name data and an optional notifications.sqlite3 live here.
 export BACKEND_VOLUME_DIR=${BACKEND_VOLUME_DIR:-/volume_data}
 mkdir -p "$BACKEND_VOLUME_DIR"
 
 # Update the MAIN db (includes notification tables)
 chmod +x ./migrate-app-db.sh
 ./migrate-app-db.sh
+
+# Copy notification history off sqlite when an existing deploy still has the file.
+# Without that history the notification jobs would resend reports.
+if ! poetry run ./manage.py import_notification_sqlite; then
+  echo "ERROR: import_notification_sqlite failed; notification cron jobs will not be installed" >&2
+  export SKIP_NOTIFICATION_CRONS=true
+fi
 
 # Add and start cronjobs in background and emit logs to container stdout.
 poetry run ./manage.py crontab add

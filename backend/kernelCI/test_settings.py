@@ -19,21 +19,14 @@ DATABASES = {
             "connect_timeout": 5,
         },
     },
-    "cache": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": ":memory:",
-    },
-    "notifications": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": ":memory:",
-    },
 }
 
 
-# Disable migrations for faster tests
+# Skip migrations for faster tests. kernelCI_cache still runs: 0014 creates
+# the notification tables on default, and building tables from the models cannot.
 class DisableMigrations:
     def __contains__(self, item):
-        return True
+        return item != "kernelCI_cache"
 
     def __getitem__(self, item):
         return None

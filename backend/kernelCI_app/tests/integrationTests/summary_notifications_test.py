@@ -8,7 +8,7 @@ from kernelCI_app.management.commands.notifications import discard_sent_reports
 from kernelCI_cache.models import NotificationsCheckout
 from kernelCI_cache.queries.notifications import mark_checkout_notification_as_sent
 
-pytestmark = pytest.mark.django_db(databases=["default", "notifications"])
+pytestmark = pytest.mark.django_db(databases=["default"])
 
 TREE = ("master", "https://example.org/linux.git", "maestro")
 REPORT = {"branch": TREE[0], "giturl": TREE[1]}
@@ -29,7 +29,7 @@ def test_sent_summary_keeps_unsent_sibling_until_resend_interval_expires(path):
         origin=TREE[2],
         path=path,
     )
-    row = NotificationsCheckout.objects.using("notifications").get()
+    row = NotificationsCheckout.objects.get()
     assert row.notification_message_id == "summary"
     assert row.path == ("%" if path == "%" else json.dumps(path))
 
@@ -39,7 +39,7 @@ def test_sent_summary_keeps_unsent_sibling_until_resend_interval_expires(path):
     )
 
     row.notification_sent = timezone.now() - timedelta(hours=13)
-    row.save(using="notifications", update_fields=["notification_sent"])
+    row.save(update_fields=["notification_sent"])
     assert discard_sent_reports({TREE}, reports, skip_sent_reports=False) == (
         {TREE},
         {TREE: [sent, sibling]},
@@ -58,7 +58,7 @@ def test_sent_summary_keeps_unsent_sibling_until_resend_interval_expires(path):
     ],
 )
 def test_recent_summary_recognizes_existing_path_formats(stored_path, configured_path):
-    NotificationsCheckout.objects.using("notifications").create(
+    NotificationsCheckout.objects.create(
         notification_message_id="previous-summary",
         notification_sent=timezone.now(),
         checkout_id="checkout",
