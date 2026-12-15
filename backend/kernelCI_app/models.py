@@ -6,7 +6,7 @@ from django.contrib.postgres.indexes import GinIndex
 from django.db import models
 from django.db.models import F, Q
 from django.db.models.expressions import RawSQL
-from django.db.models.functions import MD5, Concat
+from django.db.models.functions import MD5, Cast, Concat
 
 
 class Md5Text(models.Func):
@@ -18,6 +18,11 @@ class Md5Text(models.Func):
     def __init__(self, expression, **extra):
         extra.setdefault("output_field", models.TextField())
         super().__init__(expression, **extra)
+
+
+def md5_uuid(field):
+    """Keep all 128 bits of the digest in a fixed-width index key."""
+    return Cast(Md5Text(field), output_field=models.UUIDField())
 
 
 class StatusChoices(models.TextChoices):
@@ -285,7 +290,7 @@ class LogUrlLookup(models.Model):
     class Meta:
         db_table = "lookup_log_url"
         constraints = [
-            models.UniqueConstraint(Md5Text("value"), name="lookup_log_url_md5"),
+            models.UniqueConstraint(md5_uuid("value"), name="lookup_log_url_md5"),
         ]
 
 
@@ -296,7 +301,7 @@ class LogExcerptLookup(models.Model):
     class Meta:
         db_table = "lookup_log_excerpt"
         constraints = [
-            models.UniqueConstraint(Md5Text("value"), name="lookup_log_excerpt_md5"),
+            models.UniqueConstraint(md5_uuid("value"), name="lookup_log_excerpt_md5"),
         ]
 
 
@@ -307,7 +312,9 @@ class PatchsetFilesLookup(models.Model):
     class Meta:
         db_table = "lookup_patchset_files"
         constraints = [
-            models.UniqueConstraint(Md5Text("value"), name="lookup_patchset_files_md5"),
+            models.UniqueConstraint(
+                md5_uuid("value"), name="lookup_patchset_files_md5"
+            ),
         ]
 
 
@@ -318,7 +325,7 @@ class MiscLookup(models.Model):
     class Meta:
         db_table = "lookup_misc"
         constraints = [
-            models.UniqueConstraint(Md5Text("value"), name="lookup_misc_md5"),
+            models.UniqueConstraint(md5_uuid("value"), name="lookup_misc_md5"),
         ]
 
 
@@ -447,7 +454,7 @@ class CommentLookup(models.Model):
     class Meta:
         db_table = "lookup_comment"
         constraints = [
-            models.UniqueConstraint(Md5Text("value"), name="lookup_comment_md5"),
+            models.UniqueConstraint(md5_uuid("value"), name="lookup_comment_md5"),
         ]
 
 
@@ -458,29 +465,7 @@ class CommandLookup(models.Model):
     class Meta:
         db_table = "lookup_command"
         constraints = [
-            models.UniqueConstraint(Md5Text("value"), name="lookup_command_md5"),
-        ]
-
-
-class ConfigUrlLookup(models.Model):
-    id = models.AutoField(primary_key=True)
-    value = models.TextField()
-
-    class Meta:
-        db_table = "lookup_config_url"
-        constraints = [
-            models.UniqueConstraint(Md5Text("value"), name="lookup_config_url_md5"),
-        ]
-
-
-class OutputFilesLookup(models.Model):
-    id = models.AutoField(primary_key=True)
-    value = models.JSONField()
-
-    class Meta:
-        db_table = "lookup_output_files"
-        constraints = [
-            models.UniqueConstraint(Md5Text("value"), name="lookup_output_files_md5"),
+            models.UniqueConstraint(md5_uuid("value"), name="lookup_command_md5"),
         ]
 
 
@@ -510,11 +495,7 @@ class FactBuilds(models.Model):
     origin = lookup_fk(OriginLookup)
     lab = lookup_fk(Labs)
     checkout = lookup_fk(FactCheckouts, db_index=True)
-    log_url = lookup_fk(LogUrlLookup)
     log_excerpt = lookup_fk(LogExcerptLookup)
-    output_files = lookup_fk(OutputFilesLookup)
-    input_files = lookup_fk(OutputFilesLookup)
-    config_url = lookup_fk(ConfigUrlLookup)
     command = lookup_fk(CommandLookup)
     comment = lookup_fk(CommentLookup)
     status = lookup_fk(StatusLookup)
@@ -534,6 +515,21 @@ class FactBuilds(models.Model):
             ),
             models.Index(fields=["field_timestamp"], name="fact_builds__timestamp"),
         ]
+
+
+class BuildDetails(models.Model):
+    """Files and URLs read on demand for a single build."""
+
+    build = models.OneToOneField(
+        FactBuilds, primary_key=True, on_delete=models.CASCADE, related_name="details"
+    )
+    input_files = models.JSONField(blank=True, null=True)
+    output_files = models.JSONField(blank=True, null=True)
+    log_url = models.TextField(blank=True, null=True)
+    config_url = models.TextField(blank=True, null=True)
+
+    class Meta:
+        db_table = "build_details"
 
 
 class Builds(models.Model):

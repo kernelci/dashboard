@@ -5,7 +5,7 @@ the newer one. A later null does not wipe a value already copied, which is also
 how a stub row (only kci_id) gets filled in.
 """
 
-from kernelCI_app.management.sync_facts import SyncFactsCommand
+from kernelCI_app.management.sync_facts import SyncFactsCommand, merge_updates
 
 _HASHED_LOOKUPS = (
     ("lookup_log_url", "log_url"),
@@ -66,6 +66,30 @@ _MESSAGES = """
     ON CONFLICT (commit_id) DO NOTHING
 """
 
+_UPDATES = merge_updates(
+    "fact_checkouts",
+    (
+        "start_time",
+        "origin_builds_finish_time",
+        "origin_tests_finish_time",
+        "misc_id",
+        "commit_id",
+        "log_url_id",
+        "log_excerpt_id",
+        "patchset_files_id",
+        "valid",
+        "git_repository_branch_tip",
+        "git_commit_name",
+        "patchset_hash",
+        "message_id",
+        "comment",
+        "git_commit_tags",
+    ),
+    _timestamp="GREATEST(fact_checkouts._timestamp, EXCLUDED._timestamp)",
+    tree_id="EXCLUDED.tree_id",
+)
+
+
 _FACT = f"""
     INSERT INTO fact_checkouts (
         start_time,
@@ -115,46 +139,12 @@ _FACT = f"""
             {_MERGED_TREE}
     ) merged ON true
     LEFT JOIN checkout_trees tree_row ON {_TREE_MATCH}
-    LEFT JOIN lookup_log_url log_url ON md5(log_url.value) = md5(b.log_url)
-    LEFT JOIN lookup_log_excerpt log_excerpt ON md5(log_excerpt.value) = md5(b.log_excerpt)
-    LEFT JOIN lookup_misc misc ON md5(misc.value::text) = md5(b.misc::text)
+    LEFT JOIN lookup_log_url log_url ON md5(log_url.value)::uuid = md5(b.log_url)::uuid
+    LEFT JOIN lookup_log_excerpt log_excerpt ON md5(log_excerpt.value)::uuid = md5(b.log_excerpt)::uuid
+    LEFT JOIN lookup_misc misc ON md5(misc.value::text)::uuid = md5(b.misc::text)::uuid
     LEFT JOIN lookup_patchset_files patchset_files
-        ON md5(patchset_files.value::text) = md5(b.patchset_files::text)
-    ON CONFLICT (kci_id) DO UPDATE SET
-        start_time = COALESCE(fact_checkouts.start_time, EXCLUDED.start_time),
-        _timestamp = GREATEST(fact_checkouts._timestamp, EXCLUDED._timestamp),
-        origin_builds_finish_time = COALESCE(
-            fact_checkouts.origin_builds_finish_time,
-            EXCLUDED.origin_builds_finish_time
-        ),
-        origin_tests_finish_time = COALESCE(
-            fact_checkouts.origin_tests_finish_time,
-            EXCLUDED.origin_tests_finish_time
-        ),
-        misc_id = COALESCE(fact_checkouts.misc_id, EXCLUDED.misc_id),
-        commit_id = COALESCE(fact_checkouts.commit_id, EXCLUDED.commit_id),
-        tree_id = EXCLUDED.tree_id,
-        log_url_id = COALESCE(fact_checkouts.log_url_id, EXCLUDED.log_url_id),
-        log_excerpt_id = COALESCE(
-            fact_checkouts.log_excerpt_id, EXCLUDED.log_excerpt_id
-        ),
-        patchset_files_id = COALESCE(
-            fact_checkouts.patchset_files_id, EXCLUDED.patchset_files_id
-        ),
-        valid = COALESCE(fact_checkouts.valid, EXCLUDED.valid),
-        git_repository_branch_tip = COALESCE(
-            fact_checkouts.git_repository_branch_tip,
-            EXCLUDED.git_repository_branch_tip
-        ),
-        git_commit_name = COALESCE(
-            fact_checkouts.git_commit_name, EXCLUDED.git_commit_name
-        ),
-        patchset_hash = COALESCE(fact_checkouts.patchset_hash, EXCLUDED.patchset_hash),
-        message_id = COALESCE(fact_checkouts.message_id, EXCLUDED.message_id),
-        comment = COALESCE(fact_checkouts.comment, EXCLUDED.comment),
-        git_commit_tags = COALESCE(
-            fact_checkouts.git_commit_tags, EXCLUDED.git_commit_tags
-        )
+        ON md5(patchset_files.value::text)::uuid = md5(b.patchset_files::text)::uuid
+    ON CONFLICT (kci_id) DO UPDATE {_UPDATES}
 """
 
 

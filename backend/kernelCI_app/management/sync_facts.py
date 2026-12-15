@@ -55,11 +55,24 @@ def _text_insert(table: str, column: str) -> str:
 def _hashed_insert(table: str, column: str) -> str:
     return f"""
         INSERT INTO {table} (value)
-        SELECT DISTINCT ON (md5({column}::text)) {column}
+        SELECT DISTINCT ON (md5({column}::text)::uuid) {column}
         FROM _fact_batch
         WHERE {column} IS NOT NULL
-        ORDER BY md5({column}::text)
-        ON CONFLICT ((md5((value)::text))) DO NOTHING
+        ORDER BY md5({column}::text)::uuid
+        ON CONFLICT ((md5((value)::text)::uuid)) DO NOTHING
+    """
+
+
+def merge_updates(table: str, fields: tuple[str, ...], **overrides: str) -> str:
+    """Update only when the merged row differs, including null transitions."""
+    values = {field: f"COALESCE({table}.{field}, EXCLUDED.{field})" for field in fields}
+    values.update(overrides)
+    columns = ", ".join(values)
+    current = ", ".join(f"{table}.{field}" for field in values)
+    merged = ", ".join(values.values())
+    return f"""
+        SET ({columns}) = ROW({merged})
+        WHERE ROW({current}) IS DISTINCT FROM ROW({merged})
     """
 
 
