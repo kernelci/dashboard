@@ -1,9 +1,6 @@
 from django.db import connections, migrations
 
-from kernelCI.settings import DATABASES
 from kernelCI_app.helpers.discordWebhook import send_discord_notification
-
-cache_path = DATABASES["cache"]["NAME"]
 
 
 def _copy_if_data_not_exists(
