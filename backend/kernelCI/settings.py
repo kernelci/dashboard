@@ -303,6 +303,8 @@ else:
             ["confirm_regzbot"],
         ),
     ]
+    if is_boolean_or_string_true(os.environ.get("SKIP_NOTIFICATION_CRONS", False)):
+        CRONJOBS = [j for j in CRONJOBS if len(j) < 3 or j[2][0] != "notifications"]
 
 # Email settings for SMTP backend
 EMAIL_BACKEND = os.environ.get(
