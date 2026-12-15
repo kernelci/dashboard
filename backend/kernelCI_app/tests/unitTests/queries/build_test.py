@@ -1,10 +1,16 @@
 from unittest.mock import patch
 
+import pytest
+
 from kernelCI_app.queries.build import get_build_details, get_build_tests
 from kernelCI_app.tests.unitTests.queries.conftest import setup_mock_query_builder
 
 
 class TestGetBuildDetails:
+    @pytest.fixture(autouse=True)
+    def use_builds(self, settings):
+        settings.USE_FACT_BUILD_DETAILS = False
+
     @patch("kernelCI_app.queries.build.Query")
     def test_get_build_details_success(self, mock_query_class):
         expected_result = [{"id": "build", "checkout_id": "checkout"}]

@@ -51,6 +51,10 @@ DEBUG = is_boolean_or_string_true(os.environ.get("DEBUG", False))
 
 DEBUG_SQL_QUERY = is_boolean_or_string_true(os.environ.get("DEBUG_SQL_QUERY", False))
 
+USE_FACT_BUILD_DETAILS = is_boolean_or_string_true(
+    os.environ.get("USE_FACT_BUILD_DETAILS", False)
+)
+
 # SECURITY WARNING: DO NOT PRINT PRODUCTION DB VARS
 DEBUG_DB_VARS = is_boolean_or_string_true(os.environ.get("DEBUG_DB_VARS", False))
 
