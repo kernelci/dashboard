@@ -32,20 +32,25 @@ def resolve_checkout(
     commit_hash: Optional[str],
     git_url: Optional[str] = None,
     apply_git_url: bool = False,
+    blank_is_null: bool = True,
 ) -> tuple[Optional[str], Optional[TreeNotFoundResponse]]:
     """The commit hash, or which of tree, branch, and commit is missing.
 
     A tree name and branch skip `git_url`, matching the details queries. Pass
-    `apply_git_url` when the query itself filters on the URL.
+    `apply_git_url` when the query itself filters on the URL. The commits-history
+    list passes `blank_is_null=False` when the client omitted tree, branch, and
+    URL, so those blanks are not `IS NULL` filters.
     """
     tree = Checkouts.objects.filter(origin=origin)
     if tree_name:
         tree = tree.filter(tree_name=tree_name)
     if apply_git_url and git_url:
         tree = tree.filter(git_repository_url=git_url)
-    elif not (tree_name and git_branch):
+    elif blank_is_null and not (tree_name and git_branch):
         tree = tree.filter(git_repository_url=git_url or None)
-    branch = tree.filter(git_repository_branch=git_branch or None)
+    branch = tree
+    if git_branch or blank_is_null:
+        branch = tree.filter(git_repository_branch=git_branch or None)
     checkout = branch
     if commit_hash is None:
         # A null git_commit_hash is still a checkout. values_list().first()
@@ -80,6 +85,7 @@ def get_tree_not_found(
     commit_hash: Optional[str],
     git_url: Optional[str] = None,
     apply_git_url: bool = False,
+    blank_is_null: bool = True,
 ) -> Optional[TreeNotFoundResponse]:
     """Diagnose an empty lookup without confusing missing results with a missing checkout.
 
@@ -93,6 +99,7 @@ def get_tree_not_found(
         commit_hash=commit_hash,
         git_url=git_url,
         apply_git_url=apply_git_url,
+        blank_is_null=blank_is_null,
     )
     return missing
 

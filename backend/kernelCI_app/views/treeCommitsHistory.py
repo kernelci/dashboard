@@ -787,6 +787,9 @@ class TreeCommitsHistoryList(BaseTreeCommitsHistory):
                 git_branch=params.git_branch,
                 commit_hash=commit_hash,
                 git_url=params.git_url,
+                blank_is_null=bool(
+                    params.tree_name or params.git_branch or params.git_url
+                ),
             )
             if missing is not None:
                 return missing
