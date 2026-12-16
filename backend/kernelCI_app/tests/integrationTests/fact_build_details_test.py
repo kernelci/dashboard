@@ -1,4 +1,3 @@
-from datetime import timedelta
 from http import HTTPStatus
 
 import pytest
@@ -68,7 +67,13 @@ def test_synced_build_matches_current_response(details, django_assert_num_querie
     assert "build_details" in queries[0]["sql"]
 
     BuildDetails.objects.filter(build__kci_id=build.pk).delete()
-    assert details(build.pk, use_facts=True) == expected
+    assert details(build.pk, use_facts=True) == {
+        **expected,
+        "config_url": None,
+        "log_url": None,
+        "input_files": None,
+        "output_files": None,
+    }
 
 
 def test_missing_then_late_checkout(details):
@@ -89,34 +94,34 @@ def test_missing_then_late_checkout(details):
     assert updated["tree_name"] == ""
 
 
-def test_sync_lag_and_pruned_build(details):
-    now = timezone.now()
-    build_id = "maestro:recent"
+def test_missing_and_stub_build_do_not_fall_back(details, django_assert_num_queries):
     build = Builds.objects.create(
-        id=build_id,
-        checkout_id="checkout",
-        origin="maestro",
-        field_timestamp=now,
+        id="maestro:recent", checkout_id="checkout", origin="maestro"
     )
-    assert details(build_id, use_facts=True)["id"] == build_id
-    FactBuilds.objects.create(kci_id=build_id)
-    assert details(build_id, use_facts=True) == details(build_id, use_facts=False)
+    expected = details(build.pk, use_facts=False)
+    assert expected["id"] == build.pk
+    with django_assert_num_queries(1):
+        assert "error" in details(build.pk, use_facts=True)
+    FactBuilds.objects.create(kci_id=build.pk)
+    with django_assert_num_queries(1):
+        assert "error" in details(build.pk, use_facts=True)
+
     call_command("sync_fact_builds")
-    Builds.objects.filter(pk=build_id).update(
-        status="FAIL", field_timestamp=now + timedelta(minutes=1)
+    assert details(build.pk, use_facts=True) == expected
+
+    Builds.objects.filter(pk=build.pk).update(
+        status="FAIL", field_timestamp=timezone.now()
     )
-    assert details(build_id, use_facts=True)["status"] == "FAIL"
-
-    build.delete()
-    result = details(build_id, use_facts=True)
-    assert result == details(build_id, use_facts=False)
-    assert "error" in result
+    assert details(build.pk, use_facts=True) == expected
+    call_command("sync_fact_builds")
+    assert details(build.pk, use_facts=True)["status"] == "FAIL"
 
 
-def test_unversioned_build_uses_source(details):
+def test_fact_build_without_source_row(details):
     build = Builds.objects.create(
         id="no-timestamp", checkout_id="late", origin="maestro"
     )
+    expected = details(build.pk, use_facts=False)
     call_command("sync_fact_builds")
-    Builds.objects.filter(pk=build.pk).update(duration=12)
-    assert details(build.pk, use_facts=True)["duration"] == 12
+    Builds.objects.filter(pk=build.pk).delete()
+    assert details(build.pk, use_facts=True) == expected
