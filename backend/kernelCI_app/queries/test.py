@@ -81,7 +81,8 @@ def get_test_status_history(
     field_timestamp: Timestamp,
     group_size: int,
 ):
-    cache_key = "TestStatusHistory"
+    use_facts = settings.USE_FACT_TEST_STATUS_HISTORY
+    cache_key = "TestStatusHistory-facts" if use_facts else "TestStatusHistory"
     params = {
         "path": path,
         "origin": origin,
@@ -113,6 +114,25 @@ def get_test_status_history(
         time_clause = "AND T.START_TIME <= %(test_start_time)s"
         order_clause = "ORDER BY T.START_TIME DESC"
 
+    if use_facts:
+        joins = """
+            JOIN fact_builds b ON b.kci_id = t.build_id AND b.origin_id IS NOT NULL
+            JOIN fact_checkouts fc ON fc.id = b.checkout_id
+            JOIN checkouts c ON c.id = fc.kci_id
+        """
+        config_clause = """
+            b.config_name_id = (
+                SELECT id FROM lookup_config_name WHERE value = %(config_name)s
+            )
+        """
+    else:
+        joins = """
+            INNER JOIN BUILDS B ON T.BUILD_ID = B.ID
+            INNER JOIN CHECKOUTS C ON B.CHECKOUT_ID = C.ID
+        """
+        config_clause = "B.CONFIG_NAME = %(config_name)s"
+
+    # Equal timestamps must produce the same regression window for both readers.
     query = f"""
         SELECT
             T.START_TIME,
@@ -121,17 +141,16 @@ def get_test_status_history(
             C.GIT_COMMIT_HASH AS build__checkout__git_commit_hash
         FROM
             TESTS T
-        INNER JOIN BUILDS B ON T.BUILD_ID = B.ID
-        INNER JOIN CHECKOUTS C ON B.CHECKOUT_ID = C.ID
+        {joins}
         WHERE
             T.PATH = %(path)s
             AND C.ORIGIN = %(origin)s
             AND C.GIT_REPOSITORY_URL = %(git_repository_url)s
             AND C.GIT_REPOSITORY_BRANCH = %(git_repository_branch)s
-            AND B.CONFIG_NAME = %(config_name)s
+            AND {config_clause}
             {platform_clause}
             {time_clause}
-        {order_clause}
+        {order_clause}, T.ID
         LIMIT %(group_size)s;
     """
 

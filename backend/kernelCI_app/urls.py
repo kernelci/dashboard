@@ -17,7 +17,10 @@ def view_cache(view, timeout: int = settings.CACHE_TIMEOUT, *, key_prefix=None):
 urlpatterns = [
     path(
         "test/status-history",
-        view_cache(views.TestStatusHistory),
+        view_cache(
+            views.TestStatusHistory,
+            key_prefix="facts" if settings.USE_FACT_TEST_STATUS_HISTORY else None,
+        ),
         name="testStatusHistory",
     ),
     path(
