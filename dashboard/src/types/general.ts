@@ -158,7 +158,7 @@ export const TABLE_SORT_UNSORTED = 'none' as const;
 
 /** Flat string for one table; record only when multiple tables share a page. */
 export const zTableSortValidator = z
-  .union([z.string(), z.record(z.string())])
+  .union([z.string(), z.record(z.string(), z.string())])
   .optional()
   .catch(undefined);
 
@@ -186,7 +186,7 @@ export const getActiveDurationFilter = (value: unknown): number | undefined => {
   return Number.isFinite(n) && n !== 0 ? n : undefined;
 };
 
-const zFilterBoolValue = z.record(z.boolean()).optional();
+const zFilterBoolValue = z.record(z.string(), z.boolean()).optional();
 const zFilterNumberValue = z.preprocess(
   getActiveDurationFilter,
   z.number().optional(),
@@ -267,7 +267,7 @@ export const zDiffFilter = z
       buildLabs: zFilterBoolValue,
       testLabs: zFilterBoolValue,
     } satisfies Record<TFilterKeys, unknown>),
-    z.record(z.never()),
+    z.record(z.string(), z.never()),
   ])
   .default(DEFAULT_DIFF_FILTER)
   .catch(DEFAULT_DIFF_FILTER);
