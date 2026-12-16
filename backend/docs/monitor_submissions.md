@@ -122,5 +122,5 @@ python manage.py monitor_submissions \
 - Part of the KernelCI dashboard ingestion pipeline
 - Designed to work with KernelCI data submission format (schema v5.3)
 - Integrates with external storage service for log excerpt management
-- Uses Django ORM for database operations through `insert_submission_data`
+- Builds unsaved Django model instances with `build_instances_from_submission`, then ingests them in batches through the bulk `flush_buffers` path in `kcidbng_ingester.py`
 - Command ported from the [kcidb-ng repository](https://github.com/kernelci/kcidb-ng) on [PR 1372](https://github.com/kernelci/dashboard/pull/1372)
