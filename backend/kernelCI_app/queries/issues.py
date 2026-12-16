@@ -1,12 +1,14 @@
 from datetime import datetime
 from typing import Any, Literal, Optional
 
+from django.conf import settings
 from django.db import connection, connections
 
 from kernelCI_app.cache import get_query_cache, set_query_cache
 from kernelCI_app.helpers.database import dict_fetchall
 from kernelCI_app.helpers.labFilter import lab_filter_sql
 from kernelCI_app.models import Issues
+from kernelCI_app.queries.build import build_status_source
 
 
 def _get_issue_version_clause(*, version: Optional[int]) -> str:
@@ -239,20 +241,20 @@ def get_issue_details(*, issue_id: str, version: int) -> Optional[dict]:
 def get_build_issues(*, build_id: str) -> list[dict]:
     """Retrieves the issues of a given build through a build_id"""
 
-    query = """
+    source = build_status_source(use_facts=settings.USE_FACT_BUILD_ISSUES)
+    query = f"""
         SELECT
             incidents.id,
             issues.id,
             issues.version,
             issues.comment,
             issues.report_url,
-            builds.status AS status
+            b.status
         FROM incidents
         JOIN issues
             ON incidents.issue_id = issues.id
             AND incidents.issue_version = issues.version
-        JOIN builds
-            ON incidents.build_id = builds.id
+        JOIN {source} b ON incidents.build_id = b.id
         WHERE incidents.build_id = %s
         """
     with connection.cursor() as cursor:
