@@ -94,23 +94,30 @@ def test_integer_groups_preserve_labels_order_and_limit(
     assert read(True) == read(False)
 
 
-@pytest.mark.parametrize("missing", ["head", "parent", "stale"])
-def test_sync_lag_recomputes_the_whole_group(
-    history, django_assert_num_queries, missing
-):
+def test_history_reads_facts_without_source_rows(history, django_assert_num_queries):
     add, read = history
     add("head")
     add("parent", "parent")
-    call_command("sync_fact_builds")
-    if missing == "stale":
-        Builds.objects.filter(pk="parent").update(
-            compiler="gcc", field_timestamp=timezone.now() + timedelta(minutes=1)
-        )
-    else:
-        FactBuilds.objects.filter(kci_id=missing).delete()
     expected = read(False)
-    assert [row["id"] for row in expected] == (
-        ["head"] if missing == "stale" else ["head", "parent"]
-    )
-    with django_assert_num_queries(2):
+    assert [row["id"] for row in expected] == ["head", "parent"]
+    call_command("sync_fact_builds")
+    Builds.objects.filter(pk__in=["head", "parent"]).delete()
+    with django_assert_num_queries(1):
         assert read(True) == expected
+
+
+def test_history_excludes_unsynced_builds_until_sync(
+    history, django_assert_num_queries
+):
+    add, read = history
+    add("parent", "parent")
+    call_command("sync_fact_builds")
+    add("head")
+    FactBuilds.objects.create(kci_id="head")
+    expected = read(False)
+    assert [row["id"] for row in expected] == ["head", "parent"]
+    with django_assert_num_queries(1):
+        assert read(True) == []
+
+    call_command("sync_fact_builds")
+    assert read(True) == expected

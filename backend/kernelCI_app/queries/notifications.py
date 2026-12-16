@@ -584,50 +584,37 @@ def kcidb_tests_results(
         **path_params,
     }
 
+    sql = _history_sql(path_clause, use_facts=settings.USE_FACT_BUILD_HISTORY)
     with connection.cursor() as cursor:
-        if settings.USE_FACT_BUILD_HISTORY:
-            cursor.execute(_history_sql(path_clause, use_facts=True), params)
-            rows = dict_fetchall(cursor)
-            # A missing build can change the latest hash and rank of its whole
-            # group. Never combine results from two independently ranked sets.
-            if not any(row.pop("needs_sync") for row in rows):
-                return rows
-
-        cursor.execute(_history_sql(path_clause, use_facts=False), params)
+        cursor.execute(sql, params)
         return dict_fetchall(cursor)
 
 
 def _history_sql(path_clause: str, *, use_facts: bool) -> str:
     if use_facts:
+        # Joining labels here lets PostgreSQL resolve them before expanding builds to tests.
+        joins = """
+            FROM fact_builds b
+            JOIN fact_checkouts fc ON fc.id = b.checkout_id
+            JOIN checkouts c ON c.id = fc.kci_id
+            LEFT JOIN lookup_config_name cfg ON cfg.id = b.config_name_id
+            LEFT JOIN lookup_architecture arch ON arch.id = b.architecture_id
+            LEFT JOIN lookup_compiler comp ON comp.id = b.compiler_id
+            JOIN tests t ON t.build_id = b.kci_id
+        """
         dimensions = """
-            f.config_name_id, f.architecture_id, f.compiler_id,
-            f.id IS NULL AS needs_sync
+            b.config_name_id, b.architecture_id, b.compiler_id,
+            arch.value AS architecture, comp.value AS compiler, cfg.value AS config_name
         """
-        fact_join = """
-            LEFT JOIN fact_builds f ON f.kci_id = b.id
-                AND f._timestamp = b._timestamp AND f.origin_id IS NOT NULL
-        """
-        # Keep missing builds apart from synced builds with three null dimensions.
-        keys = "config_name_id, architecture_id, compiler_id, needs_sync"
-        labels = """
-            arch.value AS architecture, comp.value AS compiler,
-            cfg.value AS config_name, r.needs_sync
-        """
-        lookups = """
-            LEFT JOIN lookup_config_name cfg ON cfg.id = r.config_name_id
-            LEFT JOIN lookup_architecture arch ON arch.id = r.architecture_id
-            LEFT JOIN lookup_compiler comp ON comp.id = r.compiler_id
-        """
-        # One row per affected path and platform signals a retry, even if its
-        # latest hash would otherwise exclude the group.
-        fallback = "OR (r.needs_sync AND r.rn = 1)"
+        keys = "config_name_id, architecture_id, compiler_id"
     else:
+        joins = """
+            FROM tests t
+            JOIN builds b ON b.id = t.build_id
+            JOIN checkouts c ON c.id = b.checkout_id
+        """
         dimensions = "b.config_name, b.architecture, b.compiler"
-        fact_join = ""
         keys = "config_name, architecture, compiler"
-        labels = "r.architecture, r.compiler, r.config_name"
-        lookups = ""
-        fallback = ""
 
     return f"""
         WITH prefiltered_data AS (
@@ -636,10 +623,7 @@ def _history_sql(path_clause: str, *, use_facts: bool) -> str:
                 t.environment_misc->>'platform' AS platform,
                 {dimensions},
                 c.git_commit_hash
-            FROM tests t
-                JOIN builds b ON t.build_id = b.id
-                JOIN checkouts c ON b.checkout_id = c.id
-                {fact_join}
+            {joins}
             WHERE t.origin = %(origin)s
                 AND c.git_repository_url = %(giturl)s
                 AND c.git_repository_branch = %(branch)s
@@ -663,11 +647,9 @@ def _history_sql(path_clause: str, *, use_facts: bool) -> str:
             )
         )
         SELECT r.id, r.path, r.status, r.start_time, r.platform,
-            {labels}, r.git_commit_hash, r.rn
+            r.architecture, r.compiler, r.config_name, r.git_commit_hash, r.rn
         FROM ranked_data r
-        {lookups}
-        WHERE (r.rn <= %(group_size)s AND r.first_hash_by_group = %(hash)s)
-            {fallback}
+        WHERE r.rn <= %(group_size)s AND r.first_hash_by_group = %(hash)s
         ORDER BY r.path, r.platform, config_name, architecture, compiler, r.rn
     """
 
