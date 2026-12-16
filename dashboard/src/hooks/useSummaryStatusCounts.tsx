@@ -6,7 +6,7 @@ import type { TabRightElementRecord } from '@/components/Tabs/Tabs';
 import type { Summary } from '@/types/commonDetails';
 
 import type { GroupedStatus } from '@/utils/status';
-import { groupStatusFromCounts } from '@/utils/status';
+import { groupStatus } from '@/utils/status';
 
 type SummaryStatusCounts = {
   buildStatusCount: GroupedStatus;
@@ -20,9 +20,9 @@ export const useSummaryStatusCounts = (
 ): SummaryStatusCounts => {
   const { buildStatusCount, bootStatusCount, testStatusCount } = useMemo(
     () => ({
-      buildStatusCount: groupStatusFromCounts(summary?.builds.status),
-      bootStatusCount: groupStatusFromCounts(summary?.boots.status),
-      testStatusCount: groupStatusFromCounts(summary?.tests.status),
+      buildStatusCount: groupStatus(summary?.builds.status),
+      bootStatusCount: groupStatus(summary?.boots.status),
+      testStatusCount: groupStatus(summary?.tests.status),
     }),
     [summary?.builds.status, summary?.boots.status, summary?.tests.status],
   );

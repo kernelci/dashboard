@@ -10,7 +10,7 @@ import StatusChartMemoized, {
 import type { TFilterObjectsKeys } from '@/types/general';
 import type { Summary } from '@/types/commonDetails';
 
-import { groupStatusFromCounts } from '@/utils/status';
+import { groupStatus } from '@/utils/status';
 
 interface IStatusCard {
   title: IBaseCard['title'];
@@ -31,7 +31,7 @@ const StatusCard = ({
   const { formatMessage } = useIntl();
 
   const groupedStatusCounts = useMemo(
-    () => groupStatusFromCounts(statusCounts),
+    () => groupStatus(statusCounts),
     [statusCounts],
   );
 
