@@ -10,8 +10,8 @@ from drf_spectacular.views import (
 from kernelCI_app import views
 
 
-def view_cache(view, timeout: int = settings.CACHE_TIMEOUT):
-    return cache_page(timeout)(view.as_view())
+def view_cache(view, timeout: int = settings.CACHE_TIMEOUT, *, key_prefix=None):
+    return cache_page(timeout, key_prefix=key_prefix)(view.as_view())
 
 
 urlpatterns = [
@@ -20,7 +20,14 @@ urlpatterns = [
         view_cache(views.TestStatusHistory),
         name="testStatusHistory",
     ),
-    path("test/<str:test_id>", view_cache(views.TestDetails), name="testDetails"),
+    path(
+        "test/<str:test_id>",
+        view_cache(
+            views.TestDetails,
+            key_prefix="facts" if settings.USE_FACT_TEST_DETAILS else None,
+        ),
+        name="testDetails",
+    ),
     path("tree/", view_cache(views.TreeView), name="tree"),
     path(
         "tree/<str:commit_hash>/full",

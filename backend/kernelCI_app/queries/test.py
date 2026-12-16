@@ -1,5 +1,6 @@
 from typing import Optional
 
+from django.conf import settings
 from django.db import connection, transaction
 
 from kernelCI_app.cache import get_query_cache, set_query_cache
@@ -14,7 +15,26 @@ from kernelCI_app.typeModels.databases import (
 def get_test_details_data(*, test_id: str) -> list[dict]:
     params = {"test_id": test_id}
 
-    query = """
+    if settings.USE_FACT_TEST_DETAILS:
+        dimensions = """
+            (SELECT value FROM lookup_compiler WHERE id = b.compiler_id) AS compiler,
+            (SELECT value FROM lookup_architecture WHERE id = b.architecture_id) AS architecture,
+            (SELECT value FROM lookup_config_name WHERE id = b.config_name_id) AS config_name
+        """
+        # Keep the test when its build is missing or only a stub.
+        joins = """
+            LEFT JOIN fact_builds b ON b.kci_id = t.build_id AND b.origin_id IS NOT NULL
+            LEFT JOIN fact_checkouts fc ON fc.id = b.checkout_id
+            LEFT JOIN checkouts c ON c.id = fc.kci_id
+        """
+    else:
+        dimensions = "B.COMPILER, B.ARCHITECTURE, B.CONFIG_NAME"
+        joins = """
+            LEFT JOIN BUILDS B ON T.BUILD_ID = B.ID
+            LEFT JOIN CHECKOUTS C ON B.CHECKOUT_ID = C.ID
+        """
+
+    query = f"""
     SELECT
         T._TIMESTAMP,
         T.ID,
@@ -30,9 +50,7 @@ def get_test_details_data(*, test_id: str) -> list[dict]:
         T.OUTPUT_FILES,
         T.INPUT_FILES,
         T.ORIGIN AS TEST_ORIGIN,
-        B.COMPILER,
-        B.ARCHITECTURE,
-        B.CONFIG_NAME,
+        {dimensions},
         C.GIT_COMMIT_HASH,
         C.GIT_REPOSITORY_BRANCH,
         C.GIT_REPOSITORY_URL,
@@ -41,8 +59,7 @@ def get_test_details_data(*, test_id: str) -> list[dict]:
         C.ORIGIN
     FROM
         TESTS T
-        LEFT JOIN BUILDS B ON T.BUILD_ID = B.ID
-        LEFT JOIN CHECKOUTS C ON B.CHECKOUT_ID = C.ID
+        {joins}
     WHERE
         T.ID = %(test_id)s
     """
