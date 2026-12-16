@@ -83,8 +83,22 @@ def get_build_details(build_id: str) -> Optional[list[dict]]:
     return query.select()
 
 
+def build_status_source(*, use_facts: bool) -> str:
+    if not use_facts:
+        return "builds"
+
+    # A build without an origin is a stub. A null status is valid.
+    return """(
+        SELECT b.kci_id AS id, s.value AS status
+        FROM fact_builds b
+        LEFT JOIN lookup_status s ON s.id = b.status_id
+        WHERE b.origin_id IS NOT NULL
+    )"""
+
+
 def get_build_tests(build_id: str) -> Optional[list[dict]]:
-    query = """
+    source = build_status_source(use_facts=settings.USE_FACT_BUILD_TESTS)
+    query = f"""
         SELECT
             tests.id,
             tests.duration,
@@ -93,11 +107,11 @@ def get_build_tests(build_id: str) -> Optional[list[dict]]:
             tests.start_time,
             tests.environment_compatible,
             tests.environment_misc,
-            builds.status AS build__status,
+            b.status AS build__status,
             -- TODO remove misc->>'runtime' fallback after lab backfill
             COALESCE(labs.name, tests.misc->>'runtime') AS lab
         FROM tests
-        INNER JOIN builds ON tests.build_id = builds.id
+        INNER JOIN {source} b ON tests.build_id = b.id
         LEFT JOIN labs ON tests.lab_id = labs.id
         WHERE tests.build_id = %s
     """
