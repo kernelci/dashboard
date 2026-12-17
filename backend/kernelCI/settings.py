@@ -95,6 +95,10 @@ USE_FACT_ISSUE_FIRST_GOOD_CHECKOUTS = is_boolean_or_string_true(
     os.environ.get("USE_FACT_ISSUE_FIRST_GOOD_CHECKOUTS", False)
 )
 
+USE_FACT_ISSUE_NEXT_CHECKOUT = is_boolean_or_string_true(
+    os.environ.get("USE_FACT_ISSUE_NEXT_CHECKOUT", False)
+)
+
 # SECURITY WARNING: DO NOT PRINT PRODUCTION DB VARS
 DEBUG_DB_VARS = is_boolean_or_string_true(os.environ.get("DEBUG_DB_VARS", False))
 

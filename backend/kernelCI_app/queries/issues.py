@@ -600,13 +600,15 @@ def get_issue_next_checkout_data(*, issue_id_list: list[str]) -> list[dict]:
     if not issue_id_list:
         return []
 
-    cache_key = "issue_next_checkout"
+    use_facts = settings.USE_FACT_ISSUE_NEXT_CHECKOUT
+    cache_key = "issue_next_checkout-facts" if use_facts else "issue_next_checkout"
     params = {"issue_id_list": issue_id_list}
     records = get_query_cache(key=cache_key, params=params)
     if records is not None:
         return records
 
-    query = """
+    source = _issue_build_source(use_facts=use_facts)
+    query = f"""
         WITH bounds AS MATERIALIZED (
             SELECT DISTINCT ON (IC.issue_id)
                 IC.issue_id,
@@ -637,14 +639,15 @@ def get_issue_next_checkout_data(*, issue_id_list: list[str]) -> list[dict]:
                     AND IC.issue_version = B.issue_version
                     AND IC._timestamp IS NOT DISTINCT FROM B._timestamp
                 LEFT JOIN tests T ON IC.test_id = T.id
-                LEFT JOIN builds BLD ON (
+                LEFT JOIN {source} BLD ON (
                     IC.build_id = BLD.id
                     OR T.build_id = BLD.id
                 )
                 LEFT JOIN checkouts C ON BLD.checkout_id = C.id
             ORDER BY
                 IC.issue_id,
-                C.start_time DESC NULLS LAST
+                C.start_time DESC NULLS LAST,
+                C.id ASC
         )
         SELECT
             LS.issue_id,
