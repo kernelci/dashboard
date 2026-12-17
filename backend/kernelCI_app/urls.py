@@ -17,7 +17,12 @@ def view_cache(view, timeout: int = settings.CACHE_TIMEOUT, *, key_prefix=None):
 # Issue pages combine several readers. Keep cached responses separate at each rollout step.
 issue_cache_prefix = (
     "-".join(
-        flag for flag in ("LISTING",) if getattr(settings, f"USE_FACT_ISSUE_{flag}")
+        flag
+        for flag in (
+            "LISTING",
+            "SEEN",
+        )
+        if getattr(settings, f"USE_FACT_ISSUE_{flag}")
     )
     or None
 )

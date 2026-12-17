@@ -357,10 +357,14 @@ def get_issue_seen_data(
     cache_key = f"issue_{mode}_seen"
     if group_by == "tree":
         cache_key = f"{cache_key}_per_tree"
+    use_facts = settings.USE_FACT_ISSUE_SEEN
+    if use_facts:
+        cache_key = f"{cache_key}_facts"
     params = {"issue_id_list": issue_id_list}
     records = get_query_cache(key=cache_key, params=params)
 
     if records is None:
+        source = _issue_build_source(use_facts=use_facts)
         if group_by == "tree":
             query = f"""
                 SELECT DISTINCT ON (
@@ -383,7 +387,7 @@ def get_issue_seen_data(
                 FROM
                     incidents IC
                 LEFT JOIN tests T ON IC.test_id = T.id
-                LEFT JOIN builds B ON (
+                LEFT JOIN {source} B ON (
                     IC.build_id = B.id
                     OR T.build_id = B.id
                 )
@@ -399,7 +403,8 @@ def get_issue_seen_data(
                     C.git_repository_branch,
                     IC.issue_version {order_direction},
                     IC._timestamp {order_direction},
-                    C.start_time {order_direction} NULLS LAST
+                    C.start_time {order_direction} NULLS LAST,
+                    IC.id, C.id
             """
         else:
             query = f"""
@@ -435,14 +440,15 @@ def get_issue_seen_data(
                         AND IC.issue_version = B.issue_version
                         AND IC._timestamp IS NOT DISTINCT FROM B._timestamp
                     LEFT JOIN tests T ON IC.test_id = T.id
-                    LEFT JOIN builds BLD ON (
+                    LEFT JOIN {source} BLD ON (
                         IC.build_id = BLD.id
                         OR T.build_id = BLD.id
                     )
                     LEFT JOIN checkouts C ON BLD.checkout_id = C.id
                 ORDER BY
                     IC.issue_id,
-                    C.start_time {order_direction} NULLS LAST
+                    C.start_time {order_direction} NULLS LAST,
+                    IC.id, C.id
             """
 
         with connection.cursor() as cursor:
