@@ -15,20 +15,17 @@ when the original files are missing. Run it against the source database from
 
 ```sh
 poetry run python manage.py rebuild_submissions \
-  --output-dir ./rebuilt-submissions --origin maestro \
-  --since 2026-01-01 --until 2026-02-01
+  --output-dir ./rebuilt-submissions \
+  --origins maestro,linaro --start-interval '7 days' --end-interval '0 hours'
 ```
 
-Only `--output-dir` is required. The optional filters select checkouts by
-origin and ingestion time (`--since` inclusive, `--until` exclusive). Use ISO 8601
-dates or timestamps. A date means midnight UTC. To select a single checkout,
-pass its full KCIDB ID with `--checkout-id maestro:example`. The command exits
-with an error if that ID does not match all supplied filters.
-
-The command also accepts the filters used by `update_db snapshot`, for example
-`--origins maestro,linaro --start-interval '7 days' --end-interval '0 hours'`.
-With a relative start, the end defaults to the current time. The start is
-inclusive and the end is exclusive for relative and absolute windows.
+Only `--output-dir` is required. `--origins`, `--start-interval`, and
+`--end-interval` are the same flags as `update_db snapshot`. `--origins` is a
+comma-separated list. The start is inclusive. The end is inclusive and defaults
+to now (`0 hours`) when a start is set. An end without a start is an inclusive
+upper bound. To select a single checkout, pass its full KCIDB ID with
+`--checkout-id maestro:example`. The command exits with an error if that ID
+does not match all supplied filters.
 
 Pass `--count-checkouts` to run a count query with the export filters and print
 how many checkouts match before exporting. The count reflects the database at

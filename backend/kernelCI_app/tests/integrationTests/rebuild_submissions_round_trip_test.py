@@ -126,11 +126,11 @@ def test_rebuild_reingests_the_same_rows(tmp_path):
         2,
         2,
     ]
-    call_command("rebuild_submissions", "--output-dir", str(output), "--origin", "ci")
+    call_command("rebuild_submissions", "--output-dir", str(output), "--origins", "ci")
     (rebuilt,) = output.iterdir()
     V5_3.validate_exactly(json.loads(rebuilt.read_text()))
     original_bytes = rebuilt.read_bytes()
-    call_command("rebuild_submissions", "--output-dir", str(output), "--origin", "ci")
+    call_command("rebuild_submissions", "--output-dir", str(output), "--origins", "ci")
     assert list(output.iterdir()) == [rebuilt]
     assert rebuilt.read_bytes() == original_bytes
 
@@ -143,13 +143,18 @@ def test_rebuild_reingests_the_same_rows(tmp_path):
 
 
 @pytest.mark.django_db(transaction=True)
-def test_rebuild_filters_checkouts_and_logs_tests_without_build(tmp_path, caplog):
+def test_rebuild_filters_checkouts_and_logs_tests_without_build(
+    tmp_path, caplog, monkeypatch
+):
+    from kernelCI_app.management.commands import rebuild_submissions
+
+    now = datetime(2026, 2, 1, tzinfo=UTC)
     start = datetime(2026, 1, 1, tzinfo=UTC)
-    end = datetime(2026, 2, 1, tzinfo=UTC)
+    monkeypatch.setattr(rebuild_submissions.timezone, "now", lambda: now)
     Checkouts.objects.bulk_create(
         [
             Checkouts(id="ci:selected", origin="ci", field_timestamp=start),
-            Checkouts(id="ci:at-end", origin="ci", field_timestamp=end),
+            Checkouts(id="ci:at-end", origin="ci", field_timestamp=now),
             Checkouts(id="other:checkout", origin="other", field_timestamp=start),
             Checkouts(
                 id="ci:before",
@@ -165,17 +170,19 @@ def test_rebuild_filters_checkouts_and_logs_tests_without_build(tmp_path, caplog
         "rebuild_submissions",
         "--output-dir",
         str(tmp_path),
-        "--origin",
+        "--origins",
         "ci",
-        "--since",
-        "2026-01-01",
-        "--until",
-        "2026-02-01",
+        "--start-interval",
+        "31 days",
+        "--end-interval",
+        "0 hours",
     )
-    (rebuilt,) = tmp_path.iterdir()
-    data = json.loads(rebuilt.read_text())
-    assert data["checkouts"] == [{"id": "ci:selected", "origin": "ci"}]
-    assert data["tests"] == []
+    files = [json.loads(path.read_text()) for path in tmp_path.iterdir()]
+    assert {item["checkouts"][0]["id"] for item in files} == {
+        "ci:selected",
+        "ci:at-end",
+    }
+    assert all(item["tests"] == [] for item in files)
     assert "Skipping test ci:orphan: build ci:missing does not exist" in caplog.text
 
 
@@ -203,7 +210,7 @@ def test_rebuild_exports_exact_checkout_id(tmp_path):
         str(tmp_path),
         "--checkout-id",
         selected.id,
-        "--origin",
+        "--origins",
         "ci",
         stderr=progress,
     )
@@ -239,7 +246,7 @@ def test_rebuild_reports_checkout_id_that_does_not_match_filters(
             str(tmp_path),
             "--checkout-id",
             checkout_id,
-            "--origin",
+            "--origins",
             origin,
         )
 
@@ -311,11 +318,11 @@ def test_rebuild_accepts_snapshot_filters(tmp_path, monkeypatch):
         "--count-checkouts",
         stderr=progress,
     )
-    assert progress.getvalue().splitlines()[0] == "Checkouts selected for export: 2"
+    assert progress.getvalue().splitlines()[0] == "Checkouts selected for export: 3"
     assert {
         json.loads(path.read_text())["checkouts"][0]["id"]
         for path in tmp_path.iterdir()
-    } == {"ci:selected", "other:selected"}
+    } == {"ci:selected", "other:selected", "ci:end"}
 
 
 @pytest.mark.django_db(transaction=True)

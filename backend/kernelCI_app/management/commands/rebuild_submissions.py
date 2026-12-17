@@ -9,7 +9,6 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
-from django.utils.dateparse import parse_datetime
 from jsonschema import ValidationError
 from kcidb_io.schema import V5_3
 
@@ -60,16 +59,6 @@ def _serialize(instance, kind):
     return record
 
 
-def _parse_bound(value):
-    try:
-        bound = parse_datetime(value)
-    except ValueError:
-        bound = None
-    if bound is None:
-        raise CommandError(f"Invalid date or timestamp: {value}")
-    return timezone.make_aware(bound) if timezone.is_naive(bound) else bound
-
-
 def _submission(checkout):
     builds = Builds.objects.filter(checkout_id=checkout.id)
     tests = Tests.objects.filter(build_id__in=builds.values("id"))
@@ -115,22 +104,20 @@ class Command(BaseCommand):
             help="Count matching checkouts before exporting",
         )
         parser.add_argument("--checkout-id", help="Exact KCIDB checkout ID")
-        origin_args = parser.add_mutually_exclusive_group()
-        origin_args.add_argument("--origin", help="Checkout origin")
-        origin_args.add_argument("--origins", help="Comma-separated checkout origins")
-        start_args = parser.add_mutually_exclusive_group()
-        start_args.add_argument(
-            "--since", type=_parse_bound, help="Inclusive ingestion time"
+        parser.add_argument(
+            "--origins",
+            help="Comma-separated checkout origins. Default: any origin.",
         )
-        start_args.add_argument(
-            "--start-interval", help="Inclusive start relative to now (e.g. '7 days')"
+        parser.add_argument(
+            "--start-interval",
+            help="Inclusive start relative to now, for example '7 days'",
         )
-        end_args = parser.add_mutually_exclusive_group()
-        end_args.add_argument(
-            "--until", type=_parse_bound, help="Exclusive ingestion time"
-        )
-        end_args.add_argument(
-            "--end-interval", help="Exclusive end relative to now (e.g. '0 hours')"
+        parser.add_argument(
+            "--end-interval",
+            help=(
+                "Inclusive end relative to now, for example '0 hours'. "
+                "Defaults to now when --start-interval is set."
+            ),
         )
 
     def _progress(self, message):
@@ -142,10 +129,7 @@ class Command(BaseCommand):
         *args,
         output_dir,
         checkout_id,
-        origin,
         origins,
-        since,
-        until,
         start_interval,
         end_interval,
         count_checkouts,
@@ -154,21 +138,6 @@ class Command(BaseCommand):
         **options,
     ):
         now = timezone.now()
-        try:
-            if start_interval is not None:
-                since = parse_interval(start_interval, now=now)
-                if until is None:
-                    until = now
-            if end_interval is not None:
-                until = parse_interval(end_interval, now=now)
-        except (ValueError, OverflowError) as exc:
-            raise CommandError(f"Invalid export interval: {exc}") from exc
-
-        if since is not None and until is not None and since >= until:
-            raise CommandError(
-                "The start of the export window must be earlier than its end"
-            )
-
         filters = {}
         if origins is not None:
             selected_origins = [item.strip() for item in origins.split(",")]
@@ -177,12 +146,24 @@ class Command(BaseCommand):
                     "--origins requires a comma-separated list of non-empty origins"
                 )
             filters["origin__in"] = selected_origins
-        elif origin is not None:
-            filters["origin"] = origin
-        if since is not None:
-            filters["field_timestamp__gte"] = since
-        if until is not None:
-            filters["field_timestamp__lt"] = until
+        try:
+            if start_interval is not None:
+                filters["field_timestamp__gte"] = parse_interval(
+                    start_interval, now=now
+                )
+                if end_interval is None:
+                    end_interval = "0 hours"
+            if end_interval is not None:
+                filters["field_timestamp__lte"] = parse_interval(end_interval, now=now)
+        except (ValueError, OverflowError) as exc:
+            raise CommandError(f"Invalid export interval: {exc}") from exc
+
+        start = filters.get("field_timestamp__gte")
+        end = filters.get("field_timestamp__lte")
+        if start is not None and end is not None and start >= end:
+            raise CommandError(
+                "The start of the export window must be earlier than its end"
+            )
 
         matching_checkouts = Checkouts.objects.filter(**filters)
         if count_checkouts:

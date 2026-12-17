@@ -1,12 +1,8 @@
 from datetime import UTC, datetime
 
 import pytest
-from django.core.management.base import CommandError
 
-from kernelCI_app.management.commands.rebuild_submissions import (
-    _parse_bound,
-    _serialize,
-)
+from kernelCI_app.management.commands.rebuild_submissions import _serialize
 from kernelCI_app.models import Builds, Issues, Labs, Tests
 
 
@@ -57,10 +53,3 @@ def test_export_restores_lab_input(misc, lab_name, expected):
     )
     assert _serialize(build, "build")["misc"] == expected
     assert build.misc == misc
-
-
-def test_parse_bound():
-    assert _parse_bound("2026-01-01") == datetime(2026, 1, 1, tzinfo=UTC)
-    assert _parse_bound("2026-01-01T01:00:00+01:00") == datetime(2026, 1, 1, tzinfo=UTC)
-    with pytest.raises(CommandError, match="Invalid date or timestamp"):
-        _parse_bound("2026-02-31")
