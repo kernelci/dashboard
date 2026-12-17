@@ -31,25 +31,8 @@ const StatusCard = ({
   const { formatMessage } = useIntl();
 
   const groupedStatusCounts = useMemo(
-    () =>
-      groupStatus({
-        doneCount: statusCounts?.DONE,
-        errorCount: statusCounts?.ERROR,
-        failCount: statusCounts?.FAIL,
-        missCount: statusCounts?.MISS,
-        passCount: statusCounts?.PASS,
-        skipCount: statusCounts?.SKIP,
-        nullCount: statusCounts?.NULL,
-      }),
-    [
-      statusCounts?.DONE,
-      statusCounts?.ERROR,
-      statusCounts?.FAIL,
-      statusCounts?.MISS,
-      statusCounts?.NULL,
-      statusCounts?.PASS,
-      statusCounts?.SKIP,
-    ],
+    () => groupStatus(statusCounts),
+    [statusCounts],
   );
 
   const totalCount = useMemo(() => {

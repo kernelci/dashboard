@@ -35,15 +35,7 @@ const IssueSection = ({
     () =>
       data?.map(issue => {
         const counts = issue.incidents_info;
-        const groupedCount = groupStatus({
-          passCount: counts.PASS,
-          failCount: counts.FAIL,
-          nullCount: counts.NULL,
-          errorCount: counts.ERROR,
-          missCount: counts.MISS,
-          doneCount: counts.DONE,
-          skipCount: counts.SKIP,
-        });
+        const groupedCount = groupStatus(counts);
         const totalCount =
           groupedCount.successCount +
           groupedCount.failedCount +

@@ -34,8 +34,6 @@ import { parseSearchIntent } from '@/lib/intent';
 
 import MemoizedCompatibleHardware from '@/components/Cards/CompatibleHardware';
 
-import { GroupedTestStatus } from '@/components/Status/Status';
-
 import {
   mapFilterToReq,
   withHardwareListingFilters,
@@ -59,15 +57,13 @@ import { useHardwareDetailsLazyLoadQuery } from '@/hooks/useHardwareDetailsLazyL
 import { useHardwareDetailsTimeRange } from '@/hooks/useHardwareDetailsTimeRange';
 
 import { useQueryInconsistencyInvalidator } from '@/hooks/useQueryInconsistencyInvalidator';
+import { useSummaryStatusCounts } from '@/hooks/useSummaryStatusCounts';
 
-import type { GroupedStatus } from '@/utils/status';
-import { groupStatus, statusCountToShortStatusCount } from '@/utils/status';
+import { statusCountToShortStatusCount } from '@/utils/status';
 
 import PageWithTitle from '@/components/PageWithTitle';
 
 import { MemoizedTreeHardwareDetailsOGTags } from '@/components/OpenGraphTags/TreeHardwareDetailsOGTags';
-
-import type { TabRightElementRecord } from '@/components/Tabs/Tabs';
 
 import { isEmptyObject } from '@/utils/utils';
 
@@ -403,79 +399,8 @@ function HardwareDetails(): JSX.Element {
   const startDate = getFormattedDate(startTimestampInSeconds);
   const endDate = getFormattedDate(endTimestampInSeconds);
 
-  const [buildStatusCount, bootStatusCount, testStatusCount]: [
-    GroupedStatus,
-    GroupedStatus,
-    GroupedStatus,
-  ] = useMemo(() => {
-    const { status: buildStatusSummary } =
-      summaryResponse.data?.summary.builds ?? {};
-    const { status: testStatusSummary } =
-      summaryResponse.data?.summary.tests ?? {};
-    const { status: bootStatusSummary } =
-      summaryResponse.data?.summary.boots ?? {};
-
-    const buildCount = groupStatus({
-      passCount: buildStatusSummary?.PASS,
-      failCount: buildStatusSummary?.FAIL,
-      doneCount: buildStatusSummary?.DONE,
-      errorCount: buildStatusSummary?.ERROR,
-      missCount: buildStatusSummary?.MISS,
-      skipCount: buildStatusSummary?.SKIP,
-      nullCount: buildStatusSummary?.NULL,
-    });
-
-    const bootCount = groupStatus({
-      passCount: bootStatusSummary?.PASS,
-      failCount: bootStatusSummary?.FAIL,
-      doneCount: bootStatusSummary?.DONE,
-      errorCount: bootStatusSummary?.ERROR,
-      missCount: bootStatusSummary?.MISS,
-      skipCount: bootStatusSummary?.SKIP,
-      nullCount: bootStatusSummary?.NULL,
-    });
-
-    const testCount = groupStatus({
-      passCount: testStatusSummary?.PASS,
-      failCount: testStatusSummary?.FAIL,
-      doneCount: testStatusSummary?.DONE,
-      errorCount: testStatusSummary?.ERROR,
-      missCount: testStatusSummary?.MISS,
-      skipCount: testStatusSummary?.SKIP,
-      nullCount: testStatusSummary?.NULL,
-    });
-
-    return [buildCount, bootCount, testCount];
-  }, [
-    summaryResponse.data?.summary.boots,
-    summaryResponse.data?.summary.builds,
-    summaryResponse.data?.summary.tests,
-  ]);
-
-  const tabsCounts: TabRightElementRecord = useMemo(() => {
-    return {
-      testTab: (
-        <GroupedTestStatus
-          preCalculatedGroupedStatus={testStatusCount}
-          hideInconclusive
-        />
-      ),
-
-      bootTab: (
-        <GroupedTestStatus
-          preCalculatedGroupedStatus={bootStatusCount}
-          hideInconclusive
-        />
-      ),
-
-      buildTab: (
-        <GroupedTestStatus
-          preCalculatedGroupedStatus={buildStatusCount}
-          hideInconclusive
-        />
-      ),
-    };
-  }, [bootStatusCount, buildStatusCount, testStatusCount]);
+  const { buildStatusCount, bootStatusCount, testStatusCount, tabsCounts } =
+    useSummaryStatusCounts(summaryResponse.data?.summary);
 
   const treeData = useMemo(
     () =>
