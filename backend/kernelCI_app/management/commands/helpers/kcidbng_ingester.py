@@ -44,6 +44,10 @@ from kernelCI_app.management.commands.helpers.process_submissions import (
     TableNames,
     build_instances_from_submission,
 )
+from kernelCI_app.management.commands.sync_fact_checkouts import (
+    write_checkout_dimensions,
+    write_ingested_checkouts,
+)
 from kernelCI_app.models import Builds, Checkouts, Incidents, Issues, Tests
 from kernelCI_app.typeModels.modelTypes import TableModels
 
@@ -329,10 +333,12 @@ def flush_buffers(
     try:
         # Autocommit, outside the transaction: avoids holding lab locks per flush.
         assign_lab_ids(builds_buf, tests_buf)
+        # Own transaction, like labs: a failed fact flush keeps these rows.
+        write_checkout_dimensions(checkouts_buf)
         # Single transaction for all tables in the flush
         with transaction.atomic():
             consume_buffer(issues_buf, "issues")
-            consume_buffer(checkouts_buf, "checkouts")
+            write_ingested_checkouts(checkouts_buf)
             consume_buffer(builds_buf, "builds")
             consume_buffer(tests_buf, "tests")
             consume_buffer(incidents_buf, "incidents")
