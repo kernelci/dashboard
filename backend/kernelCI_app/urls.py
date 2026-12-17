@@ -234,7 +234,10 @@ urlpatterns = [
     path("issue/<str:issue_id>", view_cache(views.IssueDetails), name="issueDetails"),
     path(
         "issue/<str:issue_id>/tests",
-        view_cache(views.IssueDetailsTests),
+        view_cache(
+            views.IssueDetailsTests,
+            key_prefix="facts" if settings.USE_FACT_ISSUE_TESTS else None,
+        ),
         name="issueDetailsTests",
     ),
     path(

@@ -101,6 +101,7 @@ def get_issue_tests(
 ) -> list[dict]:
     version_clause = _get_issue_version_clause(version=version)
 
+    source = _issue_build_source(use_facts=settings.USE_FACT_ISSUE_TESTS)
     lab_sql, lab_params = _lab_clause(labs, lab_id_column="T.lab_id")
     params = {
         "issue_id": issue_id,
@@ -126,7 +127,7 @@ def get_issue_tests(
             INCIDENTS INC
             LEFT JOIN TESTS T ON (INC.TEST_ID = T.ID)
             LEFT JOIN LABS TL ON (T.LAB_ID = TL.ID)
-            LEFT JOIN BUILDS B ON (T.BUILD_ID = B.ID)
+            LEFT JOIN {source} B ON (T.BUILD_ID = B.ID)
             LEFT JOIN CHECKOUTS C ON (B.CHECKOUT_ID = C.ID)
         WHERE
             (

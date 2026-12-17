@@ -11,6 +11,7 @@ from kernelCI_app.models import (
     Incidents,
     Issues,
     Labs,
+    Tests,
 )
 from kernelCI_app.queries import issues
 
@@ -69,3 +70,35 @@ def test_issue_builds(settings, issue, build):
     )
     BuildDetails.objects.filter(build__kci_id=build.id).delete()
     assert issues.get_issue_builds(**params) == [{**expected[0], "log_url": None}]
+
+
+@pytest.fixture
+def test_incident(issue, build):
+    test = Tests.objects.create(
+        id="test", origin="maestro", build=build, lab=Labs.objects.create(name="runner")
+    )
+    for name in ("first", "second"):
+        Incidents.objects.create(
+            id=name, issue=issue, issue_version=2, test=test, origin="maestro"
+        )
+    return test
+
+
+def test_issue_tests(settings, issue, build, test_incident):
+    params = dict(issue_id=issue.id, version=2, labs={"runner"})
+    settings.USE_FACT_ISSUE_TESTS = False
+    expected = issues.get_issue_tests(**params)
+    assert [row["id"] for row in expected] == [test_incident.id]
+    assert expected[0]["tree_name"] == "mainline"
+
+    settings.USE_FACT_ISSUE_TESTS = True
+    orphan = [{**expected[0], "tree_name": None}]
+    assert issues.get_issue_tests(**params) == orphan
+    FactBuilds.objects.create(kci_id=build.id)
+    assert issues.get_issue_tests(**params) == orphan
+    call_command("sync_fact_builds")
+    Builds.objects.filter(pk=build.pk).delete()
+    assert issues.get_issue_tests(**params) == expected
+    assert (
+        issues.get_issue_tests(issue_id=issue.id, version=None, labs={"builder"}) == []
+    )
