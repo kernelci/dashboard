@@ -75,6 +75,10 @@ USE_FACT_TEST_STATUS_HISTORY = is_boolean_or_string_true(
     os.environ.get("USE_FACT_TEST_STATUS_HISTORY", False)
 )
 
+USE_FACT_ISSUE_BUILDS = is_boolean_or_string_true(
+    os.environ.get("USE_FACT_ISSUE_BUILDS", False)
+)
+
 # SECURITY WARNING: DO NOT PRINT PRODUCTION DB VARS
 DEBUG_DB_VARS = is_boolean_or_string_true(os.environ.get("DEBUG_DB_VARS", False))
 

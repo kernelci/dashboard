@@ -239,7 +239,10 @@ urlpatterns = [
     ),
     path(
         "issue/<str:issue_id>/builds",
-        view_cache(views.IssueDetailsBuilds),
+        view_cache(
+            views.IssueDetailsBuilds,
+            key_prefix="facts" if settings.USE_FACT_ISSUE_BUILDS else None,
+        ),
         name="issueDetailsBuilds",
     ),
     # DRF Spectacular

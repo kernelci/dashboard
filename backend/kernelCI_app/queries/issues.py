@@ -33,11 +33,33 @@ def _lab_clause(labs: Optional[set[str]], *, lab_id_column: str) -> tuple[str, d
     return f"AND {sql}", params
 
 
+def _issue_build_source(*, use_facts: bool) -> str:
+    if not use_facts:
+        return "builds"
+
+    # Scalar lookups let PostgreSQL filter by incident before fetching details
+    # and skip columns unused by the caller. A build without an origin is a stub.
+    return """(
+        SELECT b.kci_id AS id, b.lab_id, b.start_time, b.duration,
+               fc.kci_id AS checkout_id,
+               (SELECT log_url FROM build_details WHERE build_id = b.id) AS log_url,
+               (SELECT value FROM lookup_misc WHERE id = b.misc_id) AS misc,
+               (SELECT value FROM lookup_architecture WHERE id = b.architecture_id) AS architecture,
+               (SELECT value FROM lookup_config_name WHERE id = b.config_name_id) AS config_name,
+               (SELECT value FROM lookup_status WHERE id = b.status_id) AS status,
+               (SELECT value FROM lookup_compiler WHERE id = b.compiler_id) AS compiler
+        FROM fact_builds b
+        LEFT JOIN fact_checkouts fc ON fc.id = b.checkout_id
+        WHERE b.origin_id IS NOT NULL
+    )"""
+
+
 def get_issue_builds(
     *, issue_id: str, version: Optional[int], labs: Optional[set[str]] = None
 ) -> list[dict]:
     version_clause = _get_issue_version_clause(version=version)
 
+    source = _issue_build_source(use_facts=settings.USE_FACT_ISSUE_BUILDS)
     lab_sql, lab_params = _lab_clause(labs, lab_id_column="B.lab_id")
     params = {
         "issue_id": issue_id,
@@ -61,7 +83,7 @@ def get_issue_builds(
             C.GIT_REPOSITORY_URL
         FROM
             INCIDENTS INC
-            INNER JOIN BUILDS B ON (INC.BUILD_ID = B.ID)
+            INNER JOIN {source} B ON (INC.BUILD_ID = B.ID)
             LEFT JOIN CHECKOUTS C ON (B.CHECKOUT_ID = C.ID)
         WHERE
             INC.ISSUE_ID = %(issue_id)s

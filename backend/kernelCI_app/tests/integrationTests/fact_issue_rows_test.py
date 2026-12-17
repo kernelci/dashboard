@@ -1,0 +1,71 @@
+import pytest
+from django.core.management import call_command
+from django.utils import timezone
+
+from kernelCI_app.constants.general import UNKNOWN_STRING
+from kernelCI_app.models import (
+    BuildDetails,
+    Builds,
+    Checkouts,
+    FactBuilds,
+    Incidents,
+    Issues,
+    Labs,
+)
+from kernelCI_app.queries import issues
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def issue():
+    return Issues.objects.create(
+        id="issue", version=2, origin="kernelci", field_timestamp=timezone.now()
+    )
+
+
+@pytest.fixture
+def build(issue):
+    checkout = Checkouts.objects.create(
+        id="checkout", origin="kernelci", tree_name="mainline"
+    )
+    build = Builds.objects.create(
+        id="build",
+        checkout=checkout,
+        origin="maestro",
+        lab=Labs.objects.create(name="builder"),
+        duration=0,
+        architecture="arm64",
+        compiler="gcc",
+        config_name="defconfig",
+        log_url="https://example.org/log",
+        misc={"foo": "bar"},
+    )
+    Incidents.objects.create(
+        id="build-incident", issue=issue, issue_version=2, build=build, origin="maestro"
+    )
+    return build
+
+
+def test_issue_builds(settings, issue, build):
+    params = dict(issue_id=issue.id, version=None, labs={"builder"})
+    settings.USE_FACT_ISSUE_BUILDS = False
+    expected = issues.get_issue_builds(**params)
+    assert expected[0]["build_status"] is None
+    assert expected[0]["log_url"] == build.log_url
+
+    settings.USE_FACT_ISSUE_BUILDS = True
+    assert issues.get_issue_builds(**params) == []
+    FactBuilds.objects.create(kci_id=build.id)
+    assert issues.get_issue_builds(issue_id=issue.id, version=2) == []
+
+    call_command("sync_fact_builds")
+    Builds.objects.filter(pk=build.pk).delete()
+    assert issues.get_issue_builds(**params) == expected
+    assert issues.get_issue_builds(issue_id=issue.id, version=1) == []
+    assert (
+        issues.get_issue_builds(issue_id=issue.id, version=2, labs={UNKNOWN_STRING})
+        == []
+    )
+    BuildDetails.objects.filter(build__kci_id=build.id).delete()
+    assert issues.get_issue_builds(**params) == [{**expected[0], "log_url": None}]
