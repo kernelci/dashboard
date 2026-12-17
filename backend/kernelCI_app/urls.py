@@ -21,6 +21,7 @@ issue_cache_prefix = (
         for flag in (
             "LISTING",
             "SEEN",
+            "FIRST_GOOD_CHECKOUTS",
         )
         if getattr(settings, f"USE_FACT_ISSUE_{flag}")
     )

@@ -72,3 +72,34 @@ def test_seen_without_legacy_builds(
         assert issues.get_issue_seen_data(**params) == expected
     with django_assert_num_queries(0):
         assert issues.get_issue_seen_data(**params) == expected
+
+
+def test_first_good_skips_build_and_test_incidents(settings, timeline):
+    for name in ("good-z", "good-a"):
+        Checkouts.objects.create(
+            id=name,
+            origin="kernelci",
+            tree_name="tree",
+            git_repository_branch="main",
+            start_time=timeline + timedelta(hours=3),
+        )
+    params = [
+        dict(
+            issue_id="issue",
+            tree_name="tree",
+            git_repository_url=None,
+            git_repository_branch="main",
+            last_seen=timeline,
+        )
+    ]
+    settings.USE_FACT_ISSUE_FIRST_GOOD_CHECKOUTS = False
+    expected = issues.get_issue_first_good_checkouts(last_seen_trees=params)
+    assert [row["checkout_id"] for row in expected] == ["good-a"]
+
+    settings.USE_FACT_ISSUE_FIRST_GOOD_CHECKOUTS = True
+    FactBuilds.objects.create(kci_id="first")
+    unsynced = issues.get_issue_first_good_checkouts(last_seen_trees=params)
+    assert unsynced[0]["checkout_id"] == "first"
+    call_command("sync_fact_builds")
+    Builds.objects.filter(pk__in=["first", "last"]).delete()
+    assert issues.get_issue_first_good_checkouts(last_seen_trees=params) == expected

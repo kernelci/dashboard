@@ -519,7 +519,8 @@ def get_issue_first_good_checkouts(
         "last_seens": [entry["last_seen"] for entry in last_seen_trees],
     }
 
-    query = """
+    source = _issue_build_source(use_facts=settings.USE_FACT_ISSUE_FIRST_GOOD_CHECKOUTS)
+    query = f"""
         WITH last_seen_trees AS (
             SELECT *
             FROM unnest(
@@ -566,7 +567,7 @@ def get_issue_first_good_checkouts(
                         SELECT 1
                         FROM incidents IC
                         LEFT JOIN tests T ON IC.test_id = T.id
-                        LEFT JOIN builds B ON (
+                        LEFT JOIN {source} B ON (
                             IC.build_id = B.id
                             OR T.build_id = B.id
                         )
@@ -574,7 +575,7 @@ def get_issue_first_good_checkouts(
                             IC.issue_id = ls.issue_id
                             AND B.checkout_id = C.id
                     )
-                ORDER BY C.start_time ASC
+                ORDER BY C.start_time ASC, C.id
                 LIMIT 1
             ) good
     """
