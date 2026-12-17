@@ -14,6 +14,15 @@ def view_cache(view, timeout: int = settings.CACHE_TIMEOUT, *, key_prefix=None):
     return cache_page(timeout, key_prefix=key_prefix)(view.as_view())
 
 
+# Issue pages combine several readers. Keep cached responses separate at each rollout step.
+issue_cache_prefix = (
+    "-".join(
+        flag for flag in ("LISTING",) if getattr(settings, f"USE_FACT_ISSUE_{flag}")
+    )
+    or None
+)
+
+
 urlpatterns = [
     path(
         "test/status-history",
@@ -227,11 +236,19 @@ urlpatterns = [
         view_cache(views.HardwareByRevisionView),
         name="hardwareByRevision",
     ),
-    path("issue/", view_cache(views.IssueView), name="issue"),
+    path(
+        "issue/",
+        view_cache(views.IssueView, key_prefix=issue_cache_prefix),
+        name="issue",
+    ),
     path(
         "issue/extras/", view_cache(views.IssueExtraDetails), name="issueExtraDetails"
     ),
-    path("issue/<str:issue_id>", view_cache(views.IssueDetails), name="issueDetails"),
+    path(
+        "issue/<str:issue_id>",
+        view_cache(views.IssueDetails, key_prefix=issue_cache_prefix),
+        name="issueDetails",
+    ),
     path(
         "issue/<str:issue_id>/tests",
         view_cache(

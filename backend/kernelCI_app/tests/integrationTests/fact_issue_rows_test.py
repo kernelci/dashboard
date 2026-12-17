@@ -102,3 +102,56 @@ def test_issue_tests(settings, issue, build, test_incident):
     assert (
         issues.get_issue_tests(issue_id=issue.id, version=None, labs={"builder"}) == []
     )
+
+
+def test_issue_listing(settings, issue, build, test_incident, issue_query_cache):
+    def listing(labs):
+        return issues.get_issue_listing_data(
+            start_date=issue.field_timestamp,
+            end_date=issue.field_timestamp,
+            labs=labs,
+        )
+
+    settings.USE_FACT_ISSUE_LISTING = False
+    expected = listing({"builder"})
+    assert [row["id"] for row in expected] == [issue.id]
+
+    settings.USE_FACT_ISSUE_LISTING = True
+    FactBuilds.objects.create(kci_id=build.id)
+    assert listing({"builder"}) == []
+    assert listing({UNKNOWN_STRING}) == []
+    assert listing({"runner"}) == expected
+    call_command("sync_fact_builds")
+    Builds.objects.filter(pk=build.pk).delete()
+    assert listing({"builder", UNKNOWN_STRING}) == expected
+    assert listing(None) == expected
+
+
+def test_issue_listing_matches_lab_and_version(
+    settings, issue, build, issue_query_cache
+):
+    # The same incident can match via its test even if the build has a different lab.
+    runner = Labs.objects.create(name="runner")
+    test = Tests.objects.create(id="test", origin="maestro", build=build, lab=runner)
+    Incidents.objects.filter(build=build).update(test=test)
+    other = Issues.objects.create(
+        id="other", version=2, origin="kernelci", field_timestamp=issue.field_timestamp
+    )
+    Incidents.objects.create(
+        id="old", issue=other, issue_version=1, build=build, test=test, origin="maestro"
+    )
+    call_command("sync_fact_builds")
+    for labs in (
+        {"runner"},
+        {"builder"},
+        {"runner", UNKNOWN_STRING},
+        {"runner", "builder"},
+    ):
+        params = dict(
+            start_date=issue.field_timestamp, end_date=issue.field_timestamp, labs=labs
+        )
+        settings.USE_FACT_ISSUE_LISTING = False
+        expected = issues.get_issue_listing_data(**params)
+        assert [row["id"] for row in expected] == [issue.id]
+        settings.USE_FACT_ISSUE_LISTING = True
+        assert issues.get_issue_listing_data(**params) == expected

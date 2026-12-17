@@ -5,6 +5,7 @@ from django.conf import settings
 from django.db import connection, connections
 
 from kernelCI_app.cache import get_query_cache, set_query_cache
+from kernelCI_app.constants.general import UNKNOWN_STRING
 from kernelCI_app.helpers.database import dict_fetchall
 from kernelCI_app.helpers.labFilter import lab_filter_sql
 from kernelCI_app.models import Issues
@@ -159,12 +160,34 @@ def get_issue_listing_data(
     )
     test_sql, _ = lab_filter_sql(labs, lab_id_column="t.lab_id", param="issue_labs")
     lab_sql = ""
-    if build_sql:
+    use_facts = settings.USE_FACT_ISSUE_LISTING
+    source = _issue_build_source(use_facts=use_facts)
+    if use_facts and labs and UNKNOWN_STRING in labs:
+        # Unknown matches NULL lab IDs, which can cover most builds. Probe
+        # the incident's build and test by ID instead of scanning all facts.
+        lab_sql = f"""
+        AND EXISTS (
+            SELECT 1 FROM incidents inc
+            WHERE inc.issue_id = i.id
+              AND inc.issue_version = i.version
+              AND (
+                  EXISTS (
+                      SELECT 1 FROM {source} b
+                      WHERE b.id = inc.build_id AND {build_sql}
+                  )
+                  OR EXISTS (
+                      SELECT 1 FROM tests t
+                      WHERE t.id = inc.test_id AND {test_sql}
+                  )
+              )
+        )
+        """
+    elif build_sql:
         lab_sql = f"""
         AND (
             EXISTS (
                 SELECT 1 FROM incidents inc_b
-                JOIN builds b ON b.id = inc_b.build_id
+                JOIN {source} b ON b.id = inc_b.build_id
                 WHERE inc_b.issue_id = i.id
                   AND inc_b.issue_version = i.version
                   AND {build_sql}
@@ -188,7 +211,7 @@ def get_issue_listing_data(
         "end_date": int(end_date.timestamp()),
         "issue_labs": sorted(labs or []),
     }
-    cache_key = "issueList"
+    cache_key = "issueList-facts" if use_facts else "issueList"
 
     rows = get_query_cache(key=cache_key, params=cache_params)
     if rows is not None:
