@@ -10,7 +10,11 @@ from kernelCI_app.constants.localization import ClientStrings
 from kernelCI_app.helpers.filters import FilterParams
 from kernelCI_app.helpers.labFilter import lab_filter_sql
 from kernelCI_app.helpers.misc import handle_misc
-from kernelCI_app.helpers.treeDetails import create_checkouts_where_clauses
+from kernelCI_app.queries.fact_checkouts_read import (
+    FACT_CHECKOUTS_READ,
+    RELEVANT_COMMIT_HASH_SQL,
+    fact_tree_predicate,
+)
 from kernelCI_app.typeModels.commonDetails import TestHistoryItem
 
 
@@ -126,12 +130,16 @@ def get_tree_test_history_response(
         tree_name=tree_name,
         full_environment_misc=full_environment_misc,
     )
-    cache_key = f"tree{data_type.capitalize()}ResponseV2"
+    cache_key = f"tree{data_type.capitalize()}ResponseV3"
     response = get_query_cache(cache_key, params)
     if response is not None:
         return response
-    checkout_filters = create_checkouts_where_clauses(git_url, git_branch, tree_name)
-    checkout_where = " AND ".join(v for v in checkout_filters.values() if v)
+    tree_id_clause = fact_tree_predicate(
+        alias="c",
+        tree_name=tree_name,
+        git_branch=git_branch,
+        origin_param="origin",
+    )
     environment_misc = (
         "t.environment_misc"
         if full_environment_misc
@@ -140,14 +148,11 @@ def get_tree_test_history_response(
     )
     query = f"""
         WITH relevant_hash AS (
-            SELECT git_commit_hash FROM checkouts
-            -- Use @> instead of ANY. ANY scans checkouts__timestamp. SQL is an annoying language.
-            WHERE git_commit_hash = %(commit_hash)s OR git_commit_tags @> ARRAY[%(commit_hash)s]::text[]
-            ORDER BY _timestamp DESC LIMIT 1
+            {RELEVANT_COMMIT_HASH_SQL}
         ), relevant_checkouts AS MATERIALIZED (
-            SELECT id FROM checkouts
-            WHERE git_commit_hash = (SELECT git_commit_hash FROM relevant_hash)
-                AND origin = %(origin)s AND {checkout_where}
+            SELECT c.id FROM {FACT_CHECKOUTS_READ} c
+            WHERE c.git_commit_hash = (SELECT git_commit_hash FROM relevant_hash)
+                AND {tree_id_clause}
         ), filtered AS (
             SELECT t.id, t.origin, COALESCE(t.status, 'NULL') AS status, t.duration,
                 t.path, t.start_time, t.environment_compatible,

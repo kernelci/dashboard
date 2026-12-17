@@ -26,6 +26,9 @@ from kernelCI_app.models import Builds, Checkouts, Incidents, Issues, Labs
 from kernelCI_app.models import Tests as Results
 from kernelCI_app.queries.tree import get_tree_data
 from kernelCI_app.queries.treeTestHistory import get_tree_test_history_response
+from kernelCI_app.tests.integrationTests.fact_checkouts_read_test import (
+    sync_copied_checkouts,
+)
 from kernelCI_app.typeModels.commonDetails import TestHistoryItem as HistoryItem
 from kernelCI_app.utils import is_boot
 from kernelCI_app.views.treeDetailsBootsView import (
@@ -238,6 +241,7 @@ def dataset(data_type):
     Incidents.objects.create(
         id="build-only", origin="maestro", build=build, issue=a, issue_version=1
     )
+    sync_copied_checkouts()
     yield checkout
     cache.clear()
 
@@ -404,6 +408,7 @@ def test_missing_checkout_and_empty_history(
         )
     if with_build:
         Builds.objects.create(id="no-tests", checkout=checkout, origin="maestro")
+    sync_copied_checkouts()
     filters = FilterParams(RequestFactory().get("/"))
     expected = legacy_response(filters, data_type, **IDENTITY)
     assert (

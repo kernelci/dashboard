@@ -42,7 +42,7 @@ def get_test_details_data(*, test_id: str) -> list[dict]:
     FROM
         TESTS T
         LEFT JOIN BUILDS B ON T.BUILD_ID = B.ID
-        LEFT JOIN CHECKOUTS C ON B.CHECKOUT_ID = C.ID
+        LEFT JOIN fact_checkouts_read C ON B.CHECKOUT_ID = C.ID
     WHERE
         T.ID = %(test_id)s
     """
@@ -105,7 +105,7 @@ def get_test_status_history(
         FROM
             TESTS T
         INNER JOIN BUILDS B ON T.BUILD_ID = B.ID
-        INNER JOIN CHECKOUTS C ON B.CHECKOUT_ID = C.ID
+        INNER JOIN fact_checkouts_read C ON B.CHECKOUT_ID = C.ID
         WHERE
             T.PATH = %(path)s
             AND C.ORIGIN = %(origin)s

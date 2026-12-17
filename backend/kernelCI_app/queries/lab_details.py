@@ -59,7 +59,7 @@ def get_lab_build_rows(
             iss.report_url AS issue_report_url
         FROM builds b
         INNER JOIN labs bl ON b.lab_id = bl.id AND bl.name = %(lab_name)s
-        INNER JOIN checkouts c ON b.checkout_id = c.id
+        INNER JOIN fact_checkouts_read c ON b.checkout_id = c.id
         LEFT JOIN incidents inc
             ON inc.build_id = b.id AND inc.test_id IS NULL
         LEFT JOIN issues iss
@@ -113,7 +113,7 @@ def get_lab_test_rows(
         FROM tests t
         INNER JOIN labs tl ON t.lab_id = tl.id AND tl.name = %(lab_name)s
         INNER JOIN builds b ON t.build_id = b.id
-        INNER JOIN checkouts c ON b.checkout_id = c.id
+        INNER JOIN fact_checkouts_read c ON b.checkout_id = c.id
         WHERE
             t.origin = %(origin)s
             AND t.start_time >= NOW() - INTERVAL %(interval)s
@@ -175,7 +175,7 @@ def get_lab_test_summary(
                 c.git_commit_name AS commit_name
             FROM (SELECT DISTINCT build_id FROM tests_in) ids
             INNER JOIN builds b ON b.id = ids.build_id
-            INNER JOIN checkouts c ON c.id = b.checkout_id
+            INNER JOIN fact_checkouts_read c ON c.id = b.checkout_id
         ),
         joined AS MATERIALIZED (
             SELECT
@@ -342,7 +342,7 @@ def get_lab_attention_items(
             FROM tests f
             INNER JOIN labs fl ON fl.id = f.lab_id AND fl.name = %(lab_name)s
             INNER JOIN builds b ON b.id = f.build_id
-            INNER JOIN checkouts c ON c.id = b.checkout_id
+            INNER JOIN fact_checkouts_read c ON c.id = b.checkout_id
             WHERE f.origin = %(origin)s
               AND f.status = 'FAIL'
               AND f.start_time >= NOW() - INTERVAL %(interval)s
@@ -364,7 +364,7 @@ def get_lab_attention_items(
                     CASE WHEN kind = 'boot' THEN NULL ELSE config_name END AS config_name
                 FROM fails
             ) k
-            INNER JOIN checkouts oc
+            INNER JOIN fact_checkouts_read oc
                 ON oc.git_commit_hash = k.commit_hash
                AND oc.tree_name = k.tree_name
                AND oc.git_repository_branch = k.git_branch

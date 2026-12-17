@@ -22,6 +22,9 @@ from kernelCI_app.queries.hardwareRegistryFilters import (
     get_hardware_registry_filter_options,
 )
 from kernelCI_app.tests.factories import BuildFactory
+from kernelCI_app.tests.integrationTests.fact_checkouts_read_test import (
+    sync_copied_checkouts,
+)
 from kernelCI_app.tests.integrationTests.recompute_hardware_daily_test import (
     DAY_START,
     _checkout,
@@ -67,6 +70,7 @@ def _independent_filter_fixture():
         status="FAIL",
     )
     _recompute()
+    sync_copied_checkouts()
     return checkout
 
 

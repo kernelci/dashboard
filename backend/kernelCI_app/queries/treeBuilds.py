@@ -14,7 +14,11 @@ from kernelCI_app.constants.localization import ClientStrings
 from kernelCI_app.helpers.filters import FilterParams
 from kernelCI_app.helpers.labFilter import lab_filter_sql
 from kernelCI_app.helpers.misc import handle_misc
-from kernelCI_app.helpers.treeDetails import create_checkouts_where_clauses
+from kernelCI_app.queries.fact_checkouts_read import (
+    FACT_CHECKOUTS_READ,
+    RELEVANT_COMMIT_HASH_SQL,
+    fact_tree_predicate,
+)
 from kernelCI_app.typeModels.commonDetails import BuildHistoryItem
 
 
@@ -108,23 +112,25 @@ def get_tree_builds_response(
         commit_hash=commit_hash,
         tree_name=tree_name,
     )
-    cache_key = "treeBuildsResponseV2"
+    cache_key = "treeBuildsResponseV3"
     cached = get_query_cache(cache_key, params)
     if cached is not None:
         return cached
 
-    checkout_filters = create_checkouts_where_clauses(git_url, git_branch, tree_name)
-    checkout_where = " AND ".join(v for v in checkout_filters.values() if v)
+    tree_id_clause = fact_tree_predicate(
+        alias="c",
+        tree_name=tree_name,
+        git_branch=git_branch,
+        origin_param="origin",
+    )
     query = f"""
         WITH relevant_hash AS (
-            SELECT git_commit_hash FROM checkouts
-            -- Use @> instead of ANY. ANY scans checkouts__timestamp. SQL is an annoying language.
-            WHERE git_commit_hash = %(commit_hash)s OR git_commit_tags @> ARRAY[%(commit_hash)s]::text[]
-            ORDER BY _timestamp DESC LIMIT 1
+            {RELEVANT_COMMIT_HASH_SQL}
         ), relevant_checkouts AS MATERIALIZED (
-            SELECT id, git_repository_url, git_repository_branch FROM checkouts
-            WHERE git_commit_hash = (SELECT git_commit_hash FROM relevant_hash)
-                AND origin = %(origin)s AND {checkout_where}
+            SELECT c.id, c.git_repository_url, c.git_repository_branch
+            FROM {FACT_CHECKOUTS_READ} c
+            WHERE c.git_commit_hash = (SELECT git_commit_hash FROM relevant_hash)
+                AND {tree_id_clause}
         ), metadata AS (
             SELECT count(*) AS checkout_count,
                 EXISTS(SELECT 1 FROM relevant_checkouts c JOIN builds b ON b.checkout_id = c.id)

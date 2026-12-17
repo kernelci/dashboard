@@ -69,7 +69,7 @@ def _get_hardware_trees_from_status_query(*, fields: str, checkout_clause: str) 
             {fields}
         FROM
             hardware_status HS
-            INNER JOIN checkouts C ON C.id = HS.checkout_id
+            INNER JOIN fact_checkouts_read C ON C.id = HS.checkout_id
         WHERE
             (
                 HS.platform = %(hardware)s
@@ -163,7 +163,7 @@ def get_hardware_selectors(build_origin: Optional[list[str]]) -> list[dict]:
         from_where = """
             FROM tests t
             INNER JOIN builds b ON b.id = t.build_id
-            INNER JOIN checkouts c ON c.id = b.checkout_id
+            INNER JOIN fact_checkouts_read c ON c.id = b.checkout_id
             WHERE
                 t.origin = %(origin)s
                 AND t.start_time > (NOW() - INTERVAL '30 days')
@@ -175,7 +175,7 @@ def get_hardware_selectors(build_origin: Optional[list[str]]) -> list[dict]:
             "AND b.origin = ANY(%(build_origin)s)" if build_origin else ""
         )
         from_where = f"""
-            FROM checkouts c
+            FROM fact_checkouts_read c
             INNER JOIN builds b ON b.checkout_id = c.id
             WHERE
                 b.start_time > (NOW() - INTERVAL '30 days')
@@ -233,7 +233,7 @@ def get_hardware_listing_data_by_revision(
 ) -> list[tuple]:
     checkouts = """
         SELECT id AS checkout_id
-        FROM checkouts
+        FROM fact_checkouts_read checkouts
         WHERE tree_name = %(tree_name)s
           AND git_repository_url = %(git_repository_url)s
           AND git_repository_branch = %(git_repository_branch)s
@@ -537,14 +537,18 @@ def get_hardware_listing_data(
     if commits_list:
         params["commits_list"] = commits_list
         checkouts = """
-            SELECT id AS checkout_id
-            FROM checkouts
-            WHERE start_time >= %(start_date)s
-              AND start_time <= %(end_date)s
-              AND (
-                  git_commit_hash = ANY(%(commits_list)s)
-                  OR git_commit_tags && %(commits_list)s::text[]
-              )
+            SELECT f.kci_id AS checkout_id
+            FROM fact_checkouts f
+            JOIN commits ON commits.id = f.commit_id
+            WHERE f.start_time >= %(start_date)s
+              AND f.start_time <= %(end_date)s
+              AND commits.git_commit_hash = ANY(%(commits_list)s)
+            UNION
+            SELECT f.kci_id
+            FROM fact_checkouts f
+            WHERE f.start_time >= %(start_date)s
+              AND f.start_time <= %(end_date)s
+              AND f.git_commit_tags && %(commits_list)s::text[]
         """
     else:
         checkouts = None
@@ -818,7 +822,7 @@ def get_hardware_details_summary(
                     start_time >= %(start_date)s
                     AND start_time <= %(end_date)s
                     AND environment_misc ->> 'platform' = %(platform)s
-                UNION
+                UNION ALL
                 SELECT
                     id, build_id, origin, status, path, start_time, duration, lab_id,
                     environment_misc ->> 'platform' AS platform, environment_compatible
@@ -826,6 +830,7 @@ def get_hardware_details_summary(
                 WHERE
                     start_time >= %(start_date)s
                     AND start_time <= %(end_date)s
+                    AND (environment_misc ->> 'platform') IS DISTINCT FROM %(platform)s
                     AND environment_compatible @> ARRAY[%(platform)s]::TEXT[]
             )
            (SELECT
@@ -849,8 +854,7 @@ def get_hardware_details_summary(
                  true AS is_build,
                  false AS is_test,
                  false AS is_boot
-             FROM
-                checkouts
+             FROM fact_checkouts_read checkouts
             INNER JOIN builds ON
                 builds.checkout_id = checkouts.id
             INNER JOIN platform_tests tests ON
@@ -873,7 +877,10 @@ def get_hardware_details_summary(
                     checkouts.git_commit_hash,
                     checkouts.origin
                 ) IN (VALUES {checkout_values}) {builds_duration_clause} {build_lab_clause}
-            GROUP BY checkouts.id, builds.status, tests.environment_compatible, compiler_arch,
+            GROUP BY checkouts.id, checkouts.origin, checkouts.tree_name,
+                checkouts.git_repository_url, checkouts.git_commit_tags,
+                checkouts.git_commit_name, checkouts.git_repository_branch,
+                checkouts.git_commit_hash, builds.status, tests.environment_compatible, compiler_arch,
                 builds.config_name, lab, platform, is_boot)
             UNION ALL
             (SELECT
@@ -897,8 +904,7 @@ def get_hardware_details_summary(
                  false AS is_build,
                  true AS is_test,
                  (tests.path like 'boot.%%' or tests.path = 'boot') AS is_boot
-             FROM
-                checkouts
+             FROM fact_checkouts_read checkouts
             INNER JOIN builds ON
                 builds.checkout_id = checkouts.id
             INNER JOIN platform_tests tests ON
@@ -917,7 +923,10 @@ def get_hardware_details_summary(
                     checkouts.git_commit_hash,
                     checkouts.origin
                 ) IN (VALUES {checkout_values}) {boots_tests_duration_clause} {test_lab_clause}
-            GROUP BY checkouts.id, tests.status, tests.environment_compatible, compiler_arch,
+            GROUP BY checkouts.id, checkouts.origin, checkouts.tree_name,
+                checkouts.git_repository_url, checkouts.git_commit_tags,
+                checkouts.git_commit_name, checkouts.git_repository_branch,
+                checkouts.git_commit_hash, tests.status, tests.environment_compatible, compiler_arch,
                 builds.config_name, lab, platform, is_boot);
     """.format(
         builds_duration_clause=get_build_duration_clause(builds_duration),
@@ -1072,7 +1081,7 @@ def query_records(
                 tests
             INNER JOIN builds ON
                 tests.build_id = builds.id
-            INNER JOIN checkouts ON
+            INNER JOIN fact_checkouts_read checkouts ON
                 builds.checkout_id = checkouts.id
             LEFT JOIN labs tl ON
                 tests.lab_id = tl.id
@@ -1199,8 +1208,7 @@ def query_build_records(
                 NULL::text AS lab,
                 COALESCE(bl.name, builds.misc->>'lab') AS build_lab,
                 builds.lab_id AS build_lab_id
-            FROM
-                checkouts
+            FROM fact_checkouts_read checkouts
             INNER JOIN builds ON
                 builds.checkout_id = checkouts.id
             INNER JOIN tests ON
@@ -1315,7 +1323,7 @@ def get_hardware_summary_data(
                 tests
             INNER JOIN builds ON
                 tests.build_id = builds.id
-            INNER JOIN checkouts ON
+            INNER JOIN fact_checkouts_read checkouts ON
                 builds.checkout_id = checkouts.id
             LEFT JOIN labs tl ON tests.lab_id = tl.id
             WHERE
@@ -1561,8 +1569,7 @@ def get_hardware_commit_history(
                 git_repository_branch,
                 origin,
                 start_time
-            FROM
-                checkouts c
+            FROM fact_checkouts_read c
             WHERE
                 (
                     c.tree_name,
@@ -1598,8 +1605,7 @@ def get_hardware_commit_history(
                     c.git_commit_name,
                     c.git_commit_hash,
                     c.start_time
-                FROM
-                    checkouts c
+                FROM fact_checkouts_read c
                 WHERE
                     c.tree_name = fc.tree_name
                     AND c.git_repository_branch = fc.git_repository_branch

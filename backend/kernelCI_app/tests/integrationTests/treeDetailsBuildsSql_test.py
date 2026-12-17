@@ -28,6 +28,9 @@ from kernelCI_app.helpers.treeDetails import (
 from kernelCI_app.models import Builds, Checkouts, Incidents, Issues, Labs
 from kernelCI_app.queries.tree import get_tree_data
 from kernelCI_app.queries.treeBuilds import get_tree_builds_response
+from kernelCI_app.tests.integrationTests.fact_checkouts_read_test import (
+    sync_copied_checkouts,
+)
 from kernelCI_app.views.treeDetailsBuildsView import (
     TreeDetailsBuilds,
     TreeDetailsBuildsDirect,
@@ -171,6 +174,7 @@ def dataset():
         Builds.objects.create(
             id=build_id, checkout=checkout, origin="maestro", status="FAIL"
         )
+    sync_copied_checkouts()
     yield checkout
     cache.clear()
 
@@ -299,6 +303,7 @@ def test_empty_checkout_and_dummy_only_contract(
         Builds.objects.create(
             id="maestro:dummy_test", origin="maestro", checkout=checkout
         )
+    sync_copied_checkouts()
     filters = FilterParams(RequestFactory().get("/"))
     expected = legacy_response(filters, **IDENTITY)
     assert get_tree_builds_response(filters=filters, **IDENTITY) == expected
@@ -373,6 +378,7 @@ def test_multiple_checkouts_do_not_mix_build_metadata(dataset):
     Builds.objects.create(
         id="rerun-build", origin="maestro", checkout=rerun, status="PASS"
     )
+    sync_copied_checkouts()
     filters = FilterParams(RequestFactory().get("/"))
     actual = get_tree_builds_response(filters=filters, **IDENTITY)
     assert canonical(actual) == canonical(legacy_response(filters, **IDENTITY))
@@ -395,6 +401,7 @@ def test_null_branch_and_url_selection(branch):
     Builds.objects.create(
         id="null-build", checkout=checkout, origin="maestro", status="PASS"
     )
+    sync_copied_checkouts()
     filters = FilterParams(RequestFactory().get("/"))
     identity = dict(IDENTITY, git_branch=branch)
     assert get_tree_builds_response(filters=filters, **identity) == legacy_response(
@@ -413,6 +420,7 @@ def test_commit_tag_uses_latest_hash_before_tree_selection(dataset):
         git_commit_tags=["v-test"],
         field_timestamp=timezone.now() + timedelta(days=1),
     )
+    sync_copied_checkouts()
     filters = FilterParams(RequestFactory().get("/"))
     identity = dict(IDENTITY, commit_hash="v-test")
     assert get_tree_builds_response(filters=filters, **identity) == legacy_response(
