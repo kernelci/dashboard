@@ -8,6 +8,7 @@ import statistics
 import subprocess
 import time
 from collections import defaultdict
+from itertools import cycle, islice
 from pathlib import Path
 from types import ModuleType
 
@@ -19,6 +20,13 @@ from django.test import override_settings
 HYBRID = "19a765b9761ef1e683ad19fe16c2cee1972fb35c"
 # Measured samples, warmup samples.
 SAMPLES = {
+    "issue-builds": (100, 2),
+    "issue-tests": (100, 2),
+    "issue-listing": (20, 2),
+    "issue-seen": (40, 4),
+    "issue-first-good": (20, 2),
+    "issue-next": (20, 2),
+    "issue-trees": (20, 2),
     "details": (1000, 50),
     "tests": (1000, 50),
     "issues": (1000, 50),
@@ -63,7 +71,84 @@ def test_inputs(cursor, case, count):
     return [dict(zip(columns, row, strict=True)) for row in cursor]
 
 
+def issue_inputs(cursor, case, count):
+    from kernelCI_app.constants.general import UNKNOWN_STRING
+    from kernelCI_app.queries import issues
+
+    if case in ("issue-builds", "issue-tests"):
+        if case == "issue-tests":
+            cursor.execute("""
+                SELECT EXISTS (
+                    SELECT FROM incidents i JOIN tests t ON t.id = i.test_id
+                    WHERE i.issue_version IS NOT NULL
+                )
+            """)
+            if not cursor.fetchone()[0]:
+                print(
+                    "No matching test IDs. This snapshot only exercises orphan incidents."
+                )
+        match = (
+            "EXISTS (SELECT FROM builds b WHERE b.id = i.build_id)"
+            if case == "issue-builds"
+            else "i.test_id IS NOT NULL"
+        )
+        cursor.execute(
+            f"""
+            SELECT i.issue_id, i.issue_version FROM incidents i
+            WHERE i.issue_version IS NOT NULL AND {match}
+            GROUP BY i.issue_id, i.issue_version
+            ORDER BY md5(i.issue_id), i.issue_version LIMIT %s
+        """,
+            [count],
+        )
+        return [dict(issue_id=pk, version=version) for pk, version in cursor]
+
+    if case == "issue-listing":
+        # Without a lab filter the listing does not read builds at all.
+        cursor.execute("""
+            SELECT MIN(u._timestamp), MAX(u._timestamp), MIN(l.name)
+            FROM issues u
+            JOIN incidents i ON (i.issue_id, i.issue_version) = (u.id, u.version)
+            JOIN builds b ON b.id = i.build_id
+            LEFT JOIN labs l ON l.id = b.lab_id
+        """)
+        start, end, lab = cursor.fetchone()
+        if start is None:
+            raise ValueError("Need dated issues with build incidents.")
+        return [
+            dict(start_date=start, end_date=end, labs={lab or UNKNOWN_STRING})
+        ] * count
+
+    cursor.execute("SELECT id, version FROM issues ORDER BY id, version LIMIT 100")
+    keys = cursor.fetchall()
+    ids = sorted({pk for pk, _ in keys})
+    if case == "issue-trees":
+        return [dict(issue_key_list=keys)] * count
+    if case == "issue-next":
+        return [dict(issue_id_list=ids)] * count
+    if case == "issue-seen":
+        modes = [
+            (mode, group) for mode in ("first", "last") for group in ("issue", "tree")
+        ]
+        return [
+            dict(issue_id_list=ids, mode=mode, group_by=group)
+            for mode, group in islice(cycle(modes), count)
+        ]
+
+    # Feed both variants the same last-seen boundaries, as in assign_issue_per_tree.
+    with override_settings(USE_FACT_ISSUE_SEEN=False):
+        last = issues.get_issue_last_seen_data(issue_id_list=ids, group_by="tree")
+    trees = [
+        dict(row, last_seen=row["checkout_start_time"] or row["first_seen"])
+        for row in last
+    ]
+    return [dict(last_seen_trees=trees)] * count
+
+
 def inputs(cursor, case, args, count):
+    if case.startswith("issue-"):
+        return issue_inputs(cursor, case, count)
+
     if case in ("test-details", "test-status-history"):
         return test_inputs(cursor, case, count)
 
@@ -144,8 +229,10 @@ def compare(case, name, index, rows, expected):
         raise ValueError(
             f"{case} {name} returned no rows. Check snapshot, filters and sync."
         )
-    if case in ("issues", "tests"):
+    if case in ("issues", "tests", "issue-builds", "issue-listing"):
         rows.sort(key=lambda row: (row["id"], row.get("version")))
+    if case in ("issue-first-good", "issue-next"):
+        rows.sort(key=lambda row: (row["issue_id"], row["checkout_id"]))
     if expected is not None and expected != rows:
         raise ValueError(f"{case} mismatch at sample {index} for {name}")
     if index == 0:
@@ -235,6 +322,19 @@ def main():
     from kernelCI_app.queries import build, issues, notifications, test
 
     readers = {
+        "issue-builds": (issues.get_issue_builds, "USE_FACT_ISSUE_BUILDS"),
+        "issue-tests": (issues.get_issue_tests, "USE_FACT_ISSUE_TESTS"),
+        "issue-listing": (issues.get_issue_listing_data, "USE_FACT_ISSUE_LISTING"),
+        "issue-seen": (issues.get_issue_seen_data, "USE_FACT_ISSUE_SEEN"),
+        "issue-first-good": (
+            issues.get_issue_first_good_checkouts,
+            "USE_FACT_ISSUE_FIRST_GOOD_CHECKOUTS",
+        ),
+        "issue-next": (
+            issues.get_issue_next_checkout_data,
+            "USE_FACT_ISSUE_NEXT_CHECKOUT",
+        ),
+        "issue-trees": (issues.get_issue_trees_data, "USE_FACT_ISSUE_TREES"),
         "details": (build.get_build_details, "USE_FACT_BUILD_DETAILS"),
         "tests": (build.get_build_tests, "USE_FACT_BUILD_TESTS"),
         "issues": (issues.get_build_issues, "USE_FACT_BUILD_ISSUES"),
