@@ -7,6 +7,7 @@ from django.utils import timezone
 from kernelCI_app.models import Builds, Checkouts, FactBuilds, Incidents, Issues, Tests
 from kernelCI_app.queries.issues import (
     get_issue_next_checkout_data,
+    get_issue_trees_data,
 )
 
 pytestmark = pytest.mark.django_db
@@ -61,3 +62,27 @@ def test_next_checkout_cache_and_missing_build(
         assert get_issue_next_checkout_data(issue_id_list=ids) == expected
     with django_assert_num_queries(0):
         assert get_issue_next_checkout_data(issue_id_list=ids) == expected
+
+
+def test_issue_trees_without_legacy_build(settings, incident):
+    Issues.objects.create(id="empty", origin="maestro", version=1)
+    keys = [("issue", 2), ("issue", 1), ("empty", 1)]
+    settings.USE_FACT_ISSUE_TREES = False
+    expected = get_issue_trees_data(issue_key_list=keys)
+    assert [
+        (r["issue_id"], r["incident_issue_id"], r["checkout_id"]) for r in expected
+    ] == [
+        ("issue", "issue", "base"),
+        ("empty", None, None),
+    ]
+
+    settings.USE_FACT_ISSUE_TREES = True
+    FactBuilds.objects.create(kci_id="build")
+    missing = get_issue_trees_data(issue_key_list=[("issue", 2)])
+    assert len(missing) == 1
+    assert missing[0]["incident_issue_id"] == incident.issue_id
+    assert missing[0]["checkout_id"] is None
+
+    call_command("sync_fact_builds")
+    Builds.objects.filter(pk="build").delete()
+    assert get_issue_trees_data(issue_key_list=keys) == expected

@@ -739,6 +739,7 @@ def get_issue_trees_data(
 
     # The query starts from the issues table in order to differentiate
     # between "issue doesn't exist" and "issue has no incidents"
+    source = _issue_build_source(use_facts=settings.USE_FACT_ISSUE_TREES)
     query = f"""
         SELECT DISTINCT
             ON (
@@ -760,13 +761,16 @@ def get_issue_trees_data(
             ISSUES I
             LEFT JOIN INCIDENTS IC ON (IC.ISSUE_ID, IC.ISSUE_VERSION) = (I.ID, I.VERSION)
             LEFT JOIN TESTS T ON IC.TEST_ID = T.ID
-            LEFT JOIN BUILDS B ON (
+            LEFT JOIN {source} B ON (
                 IC.BUILD_ID = B.ID
                 OR T.BUILD_ID = B.ID
             )
             LEFT JOIN CHECKOUTS C ON B.CHECKOUT_ID = C.ID
         WHERE
             (I.ID, I.VERSION) {comparison} ({tuple_str})
+        ORDER BY
+            C.TREE_NAME, C.GIT_REPOSITORY_URL, C.GIT_REPOSITORY_BRANCH,
+            I.ID, I.VERSION, C.ID
         """
 
     with connections["default"].cursor() as cursor:
