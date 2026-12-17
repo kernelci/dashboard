@@ -46,7 +46,7 @@ export const defaultBuildColumns: ColumnDef<AccordionItemBuilds>[] = [
     ),
     cell: ({ row }): JSX.Element => (
       <div className="text-nowrap">
-        <TooltipDateTime dateTime={row.getValue('date')} showLabelTime={true} />
+        <TooltipDateTime dateTime={row.getValue('date')} showRelative />
       </div>
     ),
   },

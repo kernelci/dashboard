@@ -7,7 +7,6 @@ import { CommitTagTooltip } from '@/components/Tooltip/CommitTagTooltip';
 import { RepositoryDetails } from '@/components/Tooltip/TouchDetails';
 import { sanitizeTableValue } from '@/components/Table/tableUtils';
 import type { TreeListingItem } from '@/types/tree/Tree';
-import { shouldShowRelativeDate } from '@/lib/date';
 import { valueOrEmpty } from '@/lib/string';
 import { PinnedTrees } from '@/utils/constants/tables';
 import { makeTreeIdentifierKey } from '@/utils/trees';
@@ -58,13 +57,17 @@ export const commonTreeTableColumns: ColumnDef<TreeListingItem>[] = [
   {
     accessorKey: 'start_time',
     header: ({ column }): JSX.Element => (
-      <TableHeader column={column} intlKey="global.date" />
+      <TableHeader
+        column={column}
+        intlKey="treeListing.checkoutStart"
+        tooltipId="treeListing.checkoutStartTooltip"
+      />
     ),
     cell: ({ row }): JSX.Element => (
       <TooltipDateTime
         dateTime={row.getValue('start_time')}
         lineBreak={true}
-        showRelative={shouldShowRelativeDate(row.getValue('start_time'))}
+        showRelative
       />
     ),
     meta: {

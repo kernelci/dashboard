@@ -518,6 +518,9 @@ export const messages = {
       'Tree "{tree}" was not found for origin "{origin}".',
     'treeDetails.notFound': 'No results available for this tree/branch/commit',
     'treeDetails.testsHistory': 'Tests History',
+    'treeListing.checkoutStart': 'Checkout start',
+    'treeListing.checkoutStartTooltip':
+      'When this checkout started, not when test results were received.',
     'treeListing.description': 'List of trees for kernel builds and tests',
     'treeListing.notFound': 'No tree information available',
     'treeListing.title': 'Tree Listing ― KCI Dashboard',
