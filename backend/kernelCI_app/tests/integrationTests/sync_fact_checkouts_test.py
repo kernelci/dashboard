@@ -4,11 +4,16 @@ from datetime import timedelta
 
 import pytest
 from django.core.management import call_command
-from django.db import connection
+from django.db import connection, transaction
 from django.utils import timezone
 
+from kernelCI_app.management.commands.sync_fact_checkouts import (
+    write_checkout_dimensions,
+    write_ingested_checkouts,
+)
 from kernelCI_app.models import (
     Checkouts,
+    CheckoutTree,
     CommitMessage,
     Commits,
     FactCheckouts,
@@ -222,3 +227,117 @@ def test_sync_rebuilds_checkout_and_keeps_first_values():
             "comment",
             "git_commit_tags",
         ]
+
+
+@pytest.mark.django_db
+def test_ingester_writes_fact_rows_without_checkouts():
+    now = timezone.now()
+    checkout = Checkouts(
+        id="maestro:ingested",
+        origin="maestro",
+        tree_name="mainline",
+        git_repository_url="https://example.invalid/linux.git",
+        git_repository_branch="master",
+        git_commit_hash="ingest123",
+        git_commit_message="subject\nbody",
+        git_commit_tags=["v6.1"],
+        misc={"k": "v"},
+        start_time=now,
+        field_timestamp=now,
+    )
+    write_checkout_dimensions([checkout])
+    write_ingested_checkouts([checkout])
+
+    assert not Checkouts.objects.filter(id=checkout.id).exists()
+    fact = _fact(checkout.id)
+    assert fact.tree.tree_name == "mainline"
+    assert fact.commit.git_commit_hash == "ingest123"
+    assert fact.git_commit_tags == ["v6.1"]
+    assert fact.misc.value == {"k": "v"}
+    assert CommitMessage.objects.get(commit_id=fact.commit_id).subject == "subject"
+
+    checkout.comment = "kept"
+    checkout.git_commit_hash = None
+    write_checkout_dimensions([checkout])
+    write_ingested_checkouts([checkout])
+    fact = _fact(checkout.id)
+    assert fact.comment == "kept"
+    assert fact.commit.git_commit_hash == "ingest123"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_failed_fact_write_keeps_dimensions(monkeypatch):
+    now = timezone.now()
+    checkout = Checkouts(
+        id="maestro:rolled-back",
+        origin="maestro",
+        tree_name="mainline",
+        git_repository_url="https://example.invalid/linux.git",
+        git_repository_branch="master",
+        git_commit_hash="rollback123",
+        git_commit_message="subject\nbody",
+        start_time=now,
+        field_timestamp=now,
+    )
+    write_checkout_dimensions([checkout])
+
+    def fail(cursor):
+        raise RuntimeError("fact failed")
+
+    monkeypatch.setattr(
+        "kernelCI_app.management.commands.sync_fact_checkouts.apply_fact_rows",
+        fail,
+    )
+    with pytest.raises(RuntimeError, match="fact failed"):
+        with transaction.atomic():
+            write_ingested_checkouts([checkout])
+
+    assert not Checkouts.objects.filter(id=checkout.id).exists()
+    assert not FactCheckouts.objects.filter(kci_id=checkout.id).exists()
+    assert Commits.objects.filter(git_commit_hash="rollback123").exists()
+    assert CheckoutTree.objects.filter(
+        origin="maestro",
+        tree_name="mainline",
+        git_repository_url="https://example.invalid/linux.git",
+        git_repository_branch="master",
+    ).exists()
+
+
+@pytest.mark.django_db
+def test_duplicate_checkout_in_one_batch_keeps_first_values():
+    now = timezone.now()
+    first = Checkouts(
+        id="maestro:dup",
+        origin="maestro",
+        tree_name="mainline",
+        comment="kept",
+        start_time=now,
+        field_timestamp=now,
+    )
+    later = Checkouts(
+        id="maestro:dup",
+        origin="maestro",
+        tree_name="other",
+        git_repository_url="https://example.invalid/linux.git",
+        git_repository_branch="master",
+        git_commit_hash="dup123",
+        comment="ignored",
+        start_time=now,
+        field_timestamp=now + timedelta(seconds=5),
+    )
+    write_checkout_dimensions([first, later])
+    write_ingested_checkouts([first, later])
+
+    assert FactCheckouts.objects.filter(kci_id="maestro:dup").count() == 1
+    fact = _fact("maestro:dup")
+    assert fact.comment == "kept"
+    assert fact.tree.tree_name == "mainline"
+    assert fact.tree.git_repository_url == later.git_repository_url
+    assert fact.commit.git_commit_hash == "dup123"
+    assert fact.field_timestamp == later.field_timestamp
+    assert CheckoutTree.objects.filter(
+        origin="maestro",
+        tree_name="mainline",
+        git_repository_url="https://example.invalid/linux.git",
+        git_repository_branch="master",
+    ).exists()
