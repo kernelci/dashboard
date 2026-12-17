@@ -1,14 +1,19 @@
-"""Copy checkouts into fact_checkouts, commits, and the lookup tables.
+"""Copy checkout rows into fact_checkouts, commits, and the lookup tables.
 
 Merge matches the ingester: the first non-null value stays, and _timestamp keeps
 the newer one. A later null does not wipe a value already copied, which is also
 how a stub row (only kci_id) gets filled in.
 """
 
+import json
+
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 from django.db.utils import ProgrammingError
 from django.utils.dateparse import parse_datetime
+
+from kernelCI_app.management.commands.generated.insert_queries import INSERT_QUERIES
+from kernelCI_app.models import Checkouts
 
 _TEXT_LOOKUPS = (
     ("lookup_log_url", "log_url"),
@@ -73,28 +78,57 @@ _MERGED_TREE = ",\n        ".join(
     for column in _TREE_COLUMNS
 )
 
-_TREE_MATCH = " AND ".join(
+# chr(1) stands in for null so the tree columns can be hash-joined. The
+# IS NOT DISTINCT FROM check keeps a real chr(1) value distinct from null.
+_TREE_EQ = " AND ".join(
+    f"COALESCE(tree_row.{column}, chr(1)) = COALESCE(merged.{column}, chr(1))"
+    for column in _TREE_COLUMNS
+)
+_TREE_SAME = " AND ".join(
     f"tree_row.{column} IS NOT DISTINCT FROM merged.{column}"
     for column in _TREE_COLUMNS
 )
+_TREE_MATCH = f"{_TREE_EQ} AND {_TREE_SAME}"
 
+# WHERE NOT EXISTS so an existing key does not take a sequence id. ORDER BY so
+# two writers lock new keys in the same order. ON CONFLICT covers the race
+# where both passed the existence check.
 _TREES = f"""
     INSERT INTO checkout_trees (
         origin, tree_name, git_repository_url, git_repository_branch
     )
-    SELECT DISTINCT
-        {_MERGED_TREE}
-    FROM _fact_checkout_batch b
-    LEFT JOIN fact_checkouts current ON current.kci_id = b.id
-    LEFT JOIN checkout_trees existing ON existing.id = current.tree_id
+    SELECT merged.origin, merged.tree_name,
+        merged.git_repository_url, merged.git_repository_branch
+    FROM (
+        SELECT DISTINCT
+            {_MERGED_TREE}
+        FROM _fact_checkout_batch b
+        LEFT JOIN fact_checkouts current ON current.kci_id = b.id
+        LEFT JOIN checkout_trees existing ON existing.id = current.tree_id
+    ) merged
+    LEFT JOIN checkout_trees tree_row ON {_TREE_MATCH}
+    WHERE tree_row.id IS NULL
+    ORDER BY merged.origin, merged.tree_name,
+        merged.git_repository_url, merged.git_repository_branch
     ON CONFLICT ON CONSTRAINT checkout_trees_identity DO NOTHING
 """
 
 _COMMITS = """
     INSERT INTO commits (git_commit_hash)
-    SELECT DISTINCT git_commit_hash
-    FROM _fact_checkout_batch
-    WHERE git_commit_hash IS NOT NULL
+    SELECT b.git_commit_hash
+    FROM (
+        SELECT DISTINCT git_commit_hash
+        FROM _fact_checkout_batch
+        WHERE git_commit_hash IS NOT NULL
+    ) b
+    LEFT JOIN LATERAL (
+        SELECT 1 AS hit
+        FROM commits existing
+        WHERE existing.git_commit_hash = b.git_commit_hash
+        LIMIT 1
+    ) found ON true
+    WHERE found.hit IS NULL
+    ORDER BY b.git_commit_hash
     ON CONFLICT (git_commit_hash) DO NOTHING
 """
 
@@ -105,8 +139,17 @@ _MESSAGES = """
         split_part(b.git_commit_message, chr(10), 1),
         convert_to(b.git_commit_message, 'UTF8')
     FROM _fact_checkout_batch b
-    JOIN commits ON commits.git_commit_hash = b.git_commit_hash
+    JOIN LATERAL (
+        SELECT id
+        FROM commits
+        WHERE git_commit_hash = b.git_commit_hash
+        LIMIT 1
+    ) commits ON true
     WHERE b.git_commit_message IS NOT NULL
+      AND NOT EXISTS (
+          SELECT 1 FROM commit_message existing
+          WHERE existing.commit_id = commits.id
+      )
     ORDER BY commits.id, b.id
     ON CONFLICT (commit_id) DO NOTHING
 """
@@ -152,7 +195,12 @@ _FACT = f"""
         b.comment,
         b.git_commit_tags
     FROM _fact_checkout_batch b
-    LEFT JOIN commits ON commits.git_commit_hash = b.git_commit_hash
+    LEFT JOIN LATERAL (
+        SELECT id
+        FROM commits
+        WHERE git_commit_hash = b.git_commit_hash
+        LIMIT 1
+    ) commits ON true
     LEFT JOIN fact_checkouts current ON current.kci_id = b.id
     LEFT JOIN checkout_trees existing ON existing.id = current.tree_id
     LEFT JOIN LATERAL (
@@ -162,9 +210,20 @@ _FACT = f"""
     LEFT JOIN checkout_trees tree_row ON {_TREE_MATCH}
     LEFT JOIN lookup_log_url log_url ON log_url.value = b.log_url
     LEFT JOIN lookup_log_excerpt log_excerpt ON log_excerpt.value = b.log_excerpt
-    LEFT JOIN lookup_misc misc ON md5(misc.value::text) = md5(b.misc::text)
-    LEFT JOIN lookup_patchset_files patchset_files
-        ON md5(patchset_files.value::text) = md5(b.patchset_files::text)
+    LEFT JOIN LATERAL (
+        SELECT id
+        FROM lookup_misc
+        WHERE b.misc IS NOT NULL
+          AND md5((value)::text) = md5((b.misc)::text)
+        LIMIT 1
+    ) misc ON true
+    LEFT JOIN LATERAL (
+        SELECT id
+        FROM lookup_patchset_files
+        WHERE b.patchset_files IS NOT NULL
+          AND md5((value)::text) = md5((b.patchset_files)::text)
+        LIMIT 1
+    ) patchset_files ON true
     ON CONFLICT (kci_id) DO UPDATE SET
         start_time = COALESCE(fact_checkouts.start_time, EXCLUDED.start_time),
         _timestamp = GREATEST(fact_checkouts._timestamp, EXCLUDED._timestamp),
@@ -209,6 +268,11 @@ def _text_insert(table: str, column: str) -> str:
         SELECT DISTINCT {column}
         FROM _fact_checkout_batch
         WHERE {column} IS NOT NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM {table} existing
+              WHERE existing.value = _fact_checkout_batch.{column}
+          )
+        ORDER BY {column}
         ON CONFLICT (value) DO NOTHING
     """
 
@@ -216,11 +280,151 @@ def _text_insert(table: str, column: str) -> str:
 def _json_insert(table: str, column: str) -> str:
     return f"""
         INSERT INTO {table} (value)
-        SELECT DISTINCT ON (md5({column}::text)) {column}
-        FROM _fact_checkout_batch
-        WHERE {column} IS NOT NULL
+        SELECT b.{column}
+        FROM (
+            SELECT DISTINCT ON (md5(({column})::text)) {column}
+            FROM _fact_checkout_batch
+            WHERE {column} IS NOT NULL
+            ORDER BY md5(({column})::text)
+        ) b
+        LEFT JOIN LATERAL (
+            SELECT 1 AS hit
+            FROM {table} existing
+            WHERE md5((existing.value)::text) = md5((b.{column})::text)
+            LIMIT 1
+        ) found ON true
+        WHERE found.hit IS NULL
         ON CONFLICT ((md5((value)::text))) DO NOTHING
     """
+
+
+_FIRST_VALUE_COLUMNS = (
+    "origin",
+    "tree_name",
+    "git_repository_url",
+    "git_commit_hash",
+    "git_commit_name",
+    "git_repository_branch",
+    "patchset_files",
+    "patchset_hash",
+    "message_id",
+    "comment",
+    "start_time",
+    "log_url",
+    "log_excerpt",
+    "valid",
+    "misc",
+    "git_commit_message",
+    "git_repository_branch_tip",
+    "git_commit_tags",
+    "origin_builds_finish_time",
+    "origin_tests_finish_time",
+)
+
+# One fact statement cannot update the same kci_id twice. A batch can carry
+# the same checkout more than once; the first non-null value stays, and
+# _timestamp keeps the newer one, matching the row-by-row checkout insert.
+_COLLAPSE_BATCH = """
+    CREATE TEMP TABLE _fact_checkout_collapsed AS
+    SELECT
+        id,
+        max(_timestamp) AS _timestamp,
+        {values}
+    FROM _fact_checkout_batch
+    GROUP BY id
+"""
+
+
+def _first_value(column: str) -> str:
+    # array_agg concatenates an array column, so the tag list is wrapped as text.
+    value = f"{column}::text" if column == "git_commit_tags" else column
+    cast = "::text[]" if column == "git_commit_tags" else ""
+    return (
+        f"(array_agg({value} ORDER BY ctid) "
+        f"FILTER (WHERE {column} IS NOT NULL))[1]{cast} AS {column}"
+    )
+
+
+def _collapse_checkout_batch(cursor) -> None:
+    values = ",\n        ".join(_first_value(column) for column in _FIRST_VALUE_COLUMNS)
+    cursor.execute(_COLLAPSE_BATCH.format(values=values))
+    cursor.execute("DROP TABLE _fact_checkout_batch")
+    cursor.execute(
+        "ALTER TABLE _fact_checkout_collapsed RENAME TO _fact_checkout_batch"
+    )
+
+
+def apply_checkout_dimensions(cursor) -> None:
+    """Insert missing trees, commits, and lookups. The caller owns the batch table."""
+    _collapse_checkout_batch(cursor)
+    for table, column in _TEXT_LOOKUPS:
+        cursor.execute(_text_insert(table, column))
+    for table, column in _JSON_LOOKUPS:
+        cursor.execute(_json_insert(table, column))
+    cursor.execute(_TREES)
+    cursor.execute(_COMMITS)
+    cursor.execute(_MESSAGES)
+
+
+def apply_fact_rows(cursor) -> None:
+    cursor.execute(_FACT)
+
+
+def apply_fact_batch(cursor) -> None:
+    """Load _fact_checkout_batch into the fact tables. The caller owns the table."""
+    apply_checkout_dimensions(cursor)
+    apply_fact_rows(cursor)
+
+
+def _stage_checkout_batch(cursor, checkouts: list[Checkouts]) -> None:
+    fields = INSERT_QUERIES["checkouts"]["updateable_model_fields"]
+    columns = [
+        "_timestamp" if field == "field_timestamp" else field for field in fields
+    ]
+    rows = []
+    for checkout in checkouts:
+        values = []
+        for field in fields:
+            value = getattr(checkout, field)
+            model_field = checkout._meta.get_field(field)
+            if model_field.get_internal_type() == "JSONField" and value is not None:
+                value = json.dumps(value)
+            values.append(value)
+        rows.append(tuple(values))
+    cursor.execute("DROP TABLE IF EXISTS _fact_checkout_batch")
+    cursor.execute("CREATE TEMP TABLE _fact_checkout_batch (LIKE checkouts)")
+    copy_sql = f"COPY _fact_checkout_batch ({', '.join(columns)}) FROM STDIN"
+    with cursor.cursor.copy(copy_sql) as copy:
+        for row in rows:
+            copy.write_row(row)
+
+
+def write_checkout_dimensions(checkouts: list[Checkouts]) -> None:
+    """Commit trees, commits, and lookups before the fact transaction.
+
+    A failed fact flush keeps these rows. The fact write rechecks trees only:
+    another writer can change the merged tree between the two steps.
+    """
+    if not checkouts:
+        return
+    with transaction.atomic():
+        with connection.cursor() as cursor:
+            _stage_checkout_batch(cursor, checkouts)
+            apply_checkout_dimensions(cursor)
+
+
+def write_ingested_checkouts(checkouts: list[Checkouts]) -> None:
+    """Upsert the staged batch into fact_checkouts. Does not write checkouts.
+
+    write_checkout_dimensions must have staged this batch. Trees are inserted
+    again so a merge that appeared after that commit still resolves.
+    """
+    if not checkouts:
+        return
+    with connection.cursor() as cursor:
+        cursor.execute(_TREES)
+        apply_fact_rows(cursor)
+        cursor.execute("DROP TABLE IF EXISTS _fact_checkout_batch")
 
 
 def _since_params(since: str | None) -> dict:
@@ -295,13 +499,6 @@ class Command(BaseCommand):
             next_ts, next_id = cursor.fetchone()
             if next_id == cursor_id:
                 raise CommandError("batch did not advance")
-            for table, column in _TEXT_LOOKUPS:
-                cursor.execute(_text_insert(table, column))
-            for table, column in _JSON_LOOKUPS:
-                cursor.execute(_json_insert(table, column))
-            cursor.execute(_TREES)
-            cursor.execute(_COMMITS)
-            cursor.execute(_MESSAGES)
-            cursor.execute(_FACT)
+            apply_fact_batch(cursor)
             self.stdout.write(f"batch {count}")
             return count, next_ts, next_id
