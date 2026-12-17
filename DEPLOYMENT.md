@@ -109,7 +109,7 @@ docker compose -f docker-compose.dev.yml logs cron
 
 Staging (`docker-compose.yml`) and production (`docker-compose-next.yml`) give `cron` its own `mem_limit: 3g` and `restart: always`. An OOM kill in `cron` does not stop the API container.
 
-`SKIP_CRONJOBS=True` in `.env` leaves the cron container's crontab empty. The schedules stay in `CRONJOBS` in `backend/kernelCI/settings.py`. The management commands still send the healthcheck.io pings.
+`SKIP_CRONJOBS=True` in `.env` leaves `CRONJOBS` empty, so `crontab add` installs nothing. The commands do not run, and they do not ping healthcheck.io. The schedules in `backend/kernelCI/settings.py` apply when `SKIP_CRONJOBS` is unset.
 
 Recreate `cron` together with `backend` when the backend image changes, so the scheduler runs that image.
 

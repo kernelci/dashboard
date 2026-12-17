@@ -93,9 +93,9 @@ The monitoring system supports multi-worker Gunicorn deployments using Prometheu
 - Each Gunicorn worker writes metrics to shared files in a designated directory (`PROMETHEUS_MULTIPROC_DIR`).
 - A separate process (`utils/prometheus_aggregator.py`) reads these files and exposes aggregated metrics via HTTP.
 
-The cron service writes scheduled metrics, including `dashboard_visitors_by_request_count_total`, to the `cron-metrics` volume. The API mounts it read-only at `/metrics/cron`. The aggregator merges both directories on each scrape, so the existing `kernelci-backend` job includes scheduled metrics even though cron runs no HTTP server.
+The cron service writes `dashboard_visitors_by_request_count_total` to the `cron-metrics` volume. The API mounts it read-only at `/metrics/cron`. The aggregator adds that counter to the API scrape and ignores other files in the cron directory. A cron restart therefore does not reset API counters such as `django_db_execute_total`.
 
-Each service clears its own multiprocess files on startup. Restarting cron resets its counters. Restarting the API leaves cron samples intact. Keep the directories separate because both containers can use the same process IDs.
+Each service clears its own multiprocess files on startup. Restarting cron resets the visitor counter. Restarting the API leaves that counter intact. Keep the directories separate because both containers can use the same process IDs.
 
 ### Configuration
 
@@ -108,7 +108,7 @@ Each service clears its own multiprocess files on startup. Restarting cron reset
 
 ### Cronjob Healthchecks
 
-Scheduled jobs run in the `cron` container. Their output is in `docker compose logs cron`. Those jobs ping healthcheck.io when they run a Django management command.
+Scheduled jobs run in the `cron` container. Their output is in `docker compose logs cron`. A command pings healthcheck.io only when it calls `run_with_healthcheck_monitoring`. `recompute_hardware_daily`, `update_hardware_registry`, and `warm_metrics_cache` do not.
 
 - The public base URL is defined in code as `HEALTHCHECK_BASE_URL`.
 - Private monitor tokens stay in environment variables and are mapped in Django settings.

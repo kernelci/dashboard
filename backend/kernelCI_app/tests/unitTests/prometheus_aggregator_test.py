@@ -1,31 +1,33 @@
-from prometheus_client import CollectorRegistry, generate_latest, values
+from prometheus_client import CollectorRegistry, values
 from prometheus_client.multiprocess import MultiProcessCollector
 
 from utils.prometheus_aggregator import DashboardCollector
 
+VISITOR = "dashboard_visitors_by_request_count"
+VISITOR_SAMPLE = "dashboard_visitors_by_request_count_total"
 
-def test_collects_same_pid_across_containers(tmp_path, monkeypatch):
+
+def _inc(monkeypatch, directory, metric, sample, count):
+    directory.mkdir(exist_ok=True)
+    monkeypatch.setenv("PROMETHEUS_MULTIPROC_DIR", str(directory))
+    values.MultiProcessValue(process_identifier=lambda: 42)(
+        "counter", metric, sample, (), (), "Help"
+    ).inc(count)
+
+
+def test_adds_visitor_counter_without_other_cron_metrics(tmp_path, monkeypatch):
     api = tmp_path / "api"
     cron = tmp_path / "cron"
     registry = CollectorRegistry()
     registry.register(DashboardCollector(str(api), str(cron)))
 
-    for directory, count in [(api, 2), (cron, 3)]:
-        directory.mkdir()
-        monkeypatch.setenv("PROMETHEUS_MULTIPROC_DIR", str(directory))
-        value = values.MultiProcessValue(process_identifier=lambda: 42)
-        value("counter", "requests", "requests_total", (), (), "Requests").inc(count)
+    _inc(monkeypatch, api, "requests", "requests_total", 2)
+    _inc(monkeypatch, api, VISITOR, VISITOR_SAMPLE, 4)
+    _inc(monkeypatch, cron, "requests", "requests_total", 3)
+    _inc(monkeypatch, cron, VISITOR, VISITOR_SAMPLE, 1)
 
-    samples = [
-        line
-        for line in generate_latest(registry).splitlines()
-        if not line.startswith(b"#")
-    ]
-    assert samples == [b"requests_total 5.0"]
-
-    api_registry = CollectorRegistry()
-    api_registry.register(DashboardCollector(str(api)))
-    assert api_registry.get_sample_value("requests_total") == 2
+    assert registry.get_sample_value("requests_total") == 2
+    assert registry.get_sample_value(VISITOR_SAMPLE) == 5
 
     # A cron restart can remove a file after the aggregator listed it.
     merge = MultiProcessCollector.merge
@@ -36,3 +38,4 @@ def test_collects_same_pid_across_containers(tmp_path, monkeypatch):
 
     monkeypatch.setattr(MultiProcessCollector, "merge", restart_then_merge)
     assert registry.get_sample_value("requests_total") == 2
+    assert registry.get_sample_value(VISITOR_SAMPLE) == 4
