@@ -6,14 +6,14 @@ Initial inventory for [#2277](https://github.com/kernelci/dashboard/issues/2277)
 [PR #2301](https://github.com/kernelci/dashboard/pull/2301) starts moving readers.
 
 The initial inventory covers **43 query paths** in `kernelCI_app/queries`.
-Six can run independently of `builds` behind flags, 36 still depend on it,
+Thirteen can run independently of `builds` behind flags, 29 still depend on it,
 and one has no known caller. Commands are tracked separately. A checked
 query has a tested path that runs without `builds`, or was removed as unused.
 Production rollout is tracked separately.
 
 ## Rollout for build readers
 
-All six flags default to `False`. After migration 0032, run `sync_fact_builds`
+All thirteen flags default to `False`. After migration 0032, run `sync_fact_builds`
 without a time limit before testing any flag. Enabled readers use only
 the synchronized build data. Details and history still read live checkout metadata through
 `fact_checkouts.kci_id` and `checkouts.id`.
@@ -97,6 +97,65 @@ inputs (436 rows). Repeat runs of the script use this deterministic legacy basel
 exercise the API with missing builds, missing checkouts, null timestamps,
 tied rows and isolated history cache entries.
 
+### Issue readers on 2026-12-17
+
+Before optimizing the lab filter, we measured the [issue readers](../kernelCI_app/queries/issues.py) on
+a synchronized copy with 40 issues and 873 incidents. The legacy column uses
+`builds` with the same tie-breaking rules as the facts column. Timings are
+planning plus execution in milliseconds, excluding warmups.
+
+| Reader | Runs | Legacy median | Facts median | Legacy p95 | Facts p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Builds | 38 | 0.3595 | 0.4980 | 0.757 | 3.798 |
+| Tests, orphan incidents | 39 | 0.7180 | 0.6290 | 1.017 | 0.846 |
+| Tests, linked fixtures | 6 | 0.3870 | 0.5670 | 0.442 | 0.693 |
+| Listing filtered by lab | 20 | 1.1625 | 3.3010 | 1.337 | 4.252 |
+| First and last seen | 40 | 4.2495 | 5.5180 | 8.138 | 9.501 |
+| First good checkout | 20 | 5.7585 | 6.0845 | 7.576 | 7.811 |
+| Next checkout | 20 | 12.4170 | 12.5465 | 12.832 | 12.836 |
+| Trees | 20 | 4.7290 | 6.6830 | 7.239 | 10.185 |
+
+All variants agreed on the results. Compared separately with `a237ef1c`,
+the deterministic ordering changed only the checkout ID in 11 of 34 first
+good checkouts with tied times and 27 of 60 tree rows with multiple matches.
+First good checkout exposes that ID to callers. The tree helper ignores it.
+These tie-breakers also apply when the flags are off.
+
+The snapshot had no matching test IDs for its incidents. The linked test
+measurements used a separate database populated by `seed_test_data`. Six
+samples are insufficient to predict production latency. The listing used
+the Unknown lab because all matching builds had null lab IDs. Seen rotates
+through first and last, grouped by issue and by tree. The last four rows
+reuse the same issue set.
+
+### Issue listing follow-up
+
+With `USE_FACT_ISSUE_LISTING` enabled, filters containing `Unknown` now
+look up each matching incident's build or test by ID. On the snapshot above,
+PostgreSQL replaced a scan of 17,258 facts with 40 indexed build lookups.
+Name-only filters retain the previous query because probing every incident
+was slower for rare or absent lab names in a simulation with 100 labs.
+
+The table compares the three queries in rotating order on the same snapshot,
+with six warmups per version. Times include planning and execution in ms.
+
+| Filter | Runs | Legacy median | Facts median before optimization | Optimized median | Optimized p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Unknown | 100 | 1.1465 | 2.9745 | 0.6325 | 0.994 |
+| Unknown plus an absent name | 30 | 1.217 | 3.1175 | 0.6625 | 0.923 |
+
+The snapshot contains no named labs. On a separate copy with 100 synthetic
+labs and a mix of assigned and unassigned builds, the Unknown median fell
+from 2.972 to 1.085 ms. All three versions returned the same rows on both
+datasets and on the HTTP fixtures. Run `issue-listing --runs 100` on the
+snapshot without named labs to compare the legacy and current readers.
+
+The targeted suite passed 137 tests after the listing change. All 21 HTTP cases passed with the
+seven flags off and again with them on against the synchronized fixtures.
+See [build, test and listing tests](../kernelCI_app/tests/integrationTests/fact_issue_rows_test.py),
+[seen and first good tests](../kernelCI_app/tests/integrationTests/fact_issue_seen_test.py)
+and [checkout and tree tests](../kernelCI_app/tests/integrationTests/fact_issue_trees_test.py).
+
 ### Repeating the benchmarks
 
 Run [benchmark_build_readers.py](../scripts/benchmark_build_readers.py) from
@@ -109,6 +168,7 @@ and version, preserving duplicates. Notification history is compared once per fi
 before repeating the same query plan measurement.
 
 ```sh
+poetry run python -m scripts.benchmark_build_readers issue-builds issue-tests issue-listing issue-seen issue-first-good issue-next issue-trees --output /tmp/issue-readers
 poetry run python -m scripts.benchmark_build_readers test-details test-status-history --output /tmp/test-readers
 poetry run python -m scripts.benchmark_build_readers tests issues --output /tmp/build-relations
 poetry run python -m scripts.benchmark_build_readers details boot all --hybrid --output /tmp/build-history
@@ -147,13 +207,13 @@ Compare median and p95 for `legacy` and `facts` separately from the
 
 Check issue versions, build vs test incidents, missing matches and ordering by checkout time.
 
-- [ ] `get_issue_builds`
-- [ ] `get_issue_tests`
-- [ ] `get_issue_listing_data`
-- [ ] `get_issue_seen_data` for first and last seen
-- [ ] `get_issue_first_good_checkouts`
-- [ ] `get_issue_next_checkout_data`
-- [ ] `get_issue_trees_data`
+- [x] `get_issue_builds` with `USE_FACT_ISSUE_BUILDS`
+- [x] `get_issue_tests` with `USE_FACT_ISSUE_TESTS`
+- [x] `get_issue_listing_data` with `USE_FACT_ISSUE_LISTING`
+- [x] `get_issue_seen_data` with `USE_FACT_ISSUE_SEEN` for first and last seen
+- [x] `get_issue_first_good_checkouts` with `USE_FACT_ISSUE_FIRST_GOOD_CHECKOUTS`
+- [x] `get_issue_next_checkout_data` with `USE_FACT_ISSUE_NEXT_CHECKOUT`
+- [x] `get_issue_trees_data` with `USE_FACT_ISSUE_TREES`
 
 ### [Lab details](../kernelCI_app/queries/lab_details.py)
 
