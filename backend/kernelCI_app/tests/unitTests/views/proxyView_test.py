@@ -111,6 +111,17 @@ class TestProxyView(SimpleTestCase):
         self.assertEqual(response.data, {"error": ClientStrings.PROXY_ERROR_FETCH})
 
     @patch("kernelCI_app.views.proxyView.ALLOWED_DOMAINS", MOCK_ALLOWED_DOMAINS)
+    @patch("kernelCI_app.views.proxyView.http.get")
+    def test_get_proxy_backslash_userinfo_cannot_bypass_domain(self, mock_requests_get):
+        request = self.factory.get(
+            self.url, {"url": "http://evil.com\\@files.example.com/../"}
+        )
+        response = self.view.get(request)
+
+        self.assertEqual(response.status_code, HTTPStatus.FORBIDDEN)
+        mock_requests_get.assert_not_called()
+
+    @patch("kernelCI_app.views.proxyView.ALLOWED_DOMAINS", MOCK_ALLOWED_DOMAINS)
     def test_get_proxy_forbidden_domain(self):
         request = self.factory.get(self.url, {"url": "https://evil.com/file.txt"})
         response = self.view.get(request)
