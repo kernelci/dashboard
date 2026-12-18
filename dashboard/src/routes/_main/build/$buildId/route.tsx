@@ -12,7 +12,7 @@ import {
   DEFAULT_ORIGIN,
   type SearchSchema,
 } from '@/types/general';
-import { DEFAULT_LOG_OPEN, zLogOpen } from '@/types/commonDetails';
+import { DEFAULT_LOG_OPEN, zLogId, zLogOpen } from '@/types/commonDetails';
 
 import {
   DEFAULT_LISTING_ITEMS,
@@ -36,6 +36,7 @@ export const buildDetailsDefaultValues = {
 export const buildDetailsSearchSchema = z.object({
   tableFilter: zTableFilterInfoValidator,
   logOpen: zLogOpen,
+  logId: zLogId,
 } satisfies SearchSchema);
 
 export const Route = createFileRoute('/_main/build/$buildId')({

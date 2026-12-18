@@ -13,6 +13,8 @@ import type { LinkProps } from '@tanstack/react-router';
 
 import { FormattedMessage, useIntl } from 'react-intl';
 
+import { useOpenLogId } from '@/hooks/useOpenLogId';
+
 import type {
   TestByCommitHash,
   TableStatusOption,
@@ -280,7 +282,7 @@ export function BootsTable({
     [modelRows],
   );
 
-  const [currentLogId, setLog] = useState<string | undefined>(undefined);
+  const { currentLogId, setLog } = useOpenLogId();
 
   const currentLog = useMemo(() => {
     const index = sortedItems.findIndex(item => item.id === currentLogId);
@@ -294,15 +296,6 @@ export function BootsTable({
     (index: number) => setLog(sortedItems[index]?.id),
     [setLog, sortedItems],
   );
-
-  useEffect(() => {
-    if (
-      currentLogId !== undefined &&
-      !sortedItems.some(item => item.id === currentLogId)
-    ) {
-      setLog(undefined);
-    }
-  }, [currentLogId, sortedItems]);
 
   const tableRows = useMemo((): JSX.Element[] | JSX.Element => {
     return modelRows?.length ? (

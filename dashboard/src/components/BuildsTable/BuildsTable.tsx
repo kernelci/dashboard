@@ -8,11 +8,13 @@ import {
   useReactTable,
 } from '@tanstack/react-table';
 
-import { useCallback, useEffect, useMemo, useState, type JSX } from 'react';
+import { useCallback, useEffect, useMemo, type JSX } from 'react';
 
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import type { LinkProps } from '@tanstack/react-router';
+
+import { useOpenLogId } from '@/hooks/useOpenLogId';
 
 import BaseTable, { TableHead } from '@/components/Table/BaseTable';
 import { PaginationInfo } from '@/components/Table/PaginationInfo';
@@ -180,7 +182,7 @@ export function BuildsTable({
     [modelRows],
   );
 
-  const [currentLogId, setLog] = useState<string | undefined>(undefined);
+  const { currentLogId, setLog } = useOpenLogId();
 
   const currentLog = useMemo(() => {
     const index = sortedItems.findIndex(item => item.id === currentLogId);
@@ -194,15 +196,6 @@ export function BuildsTable({
     (index: number) => setLog(sortedItems[index]?.id),
     [setLog, sortedItems],
   );
-
-  useEffect(() => {
-    if (
-      currentLogId !== undefined &&
-      !sortedItems.some(item => item.id === currentLogId)
-    ) {
-      setLog(undefined);
-    }
-  }, [currentLogId, sortedItems]);
 
   const tableBody = useMemo((): JSX.Element[] | JSX.Element => {
     {

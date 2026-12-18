@@ -27,6 +27,8 @@ import { FormattedMessage, useIntl } from 'react-intl';
 
 import type { LinkProps } from '@tanstack/react-router';
 
+import { useOpenLogId } from '@/hooks/useOpenLogId';
+
 import type {
   TableStatusSelection,
   TableStatusOption,
@@ -327,13 +329,21 @@ export function TestsTable({
   const { leafRows, leafIndexById } = useMemo(() => {
     const leaves: Row<UnifiedTestRow>[] = [];
     const indexById = new Map<string, number>();
-
-    for (const row of modelRows) {
-      if (row.original.kind === 'leaf') {
-        indexById.set(row.original.id, leaves.length);
-        leaves.push(row);
+    // Collapsed groups stay out of the flat row model. Walk them so a
+    // shared log link still opens after reload.
+    const visit = (rows: Row<UnifiedTestRow>[]): void => {
+      for (const row of rows) {
+        if (row.original.kind === 'leaf') {
+          indexById.set(row.original.id, leaves.length);
+          leaves.push(row);
+          continue;
+        }
+        if (row.subRows.length > 0) {
+          visit(row.subRows);
+        }
       }
-    }
+    };
+    visit(modelRows);
 
     return { leafRows: leaves, leafIndexById: indexById };
   }, [modelRows]);
@@ -367,7 +377,7 @@ export function TestsTable({
     [],
   );
 
-  const [currentLogId, setLog] = useState<string | undefined>(undefined);
+  const { currentLogId, setLog } = useOpenLogId();
 
   const currentLog = useMemo(() => {
     if (currentLogId === undefined) {
@@ -378,29 +388,23 @@ export function TestsTable({
 
   const activeLogId = currentLog !== undefined ? currentLogId ?? '' : '';
 
-  const onOpenChange = useCallback(() => setLog(undefined), []);
+  const onOpenChange = useCallback(() => setLog(undefined), [setLog]);
   const openLogSheet = useCallback(
     (index: number) => setLog(leafRows[index]?.original.id),
-    [leafRows],
+    [leafRows, setLog],
   );
-
-  useEffect(() => {
-    if (currentLogId !== undefined && !leafIndexById.has(currentLogId)) {
-      setLog(undefined);
-    }
-  }, [currentLogId, leafIndexById]);
 
   const handlePreviousItem = useCallback(() => {
     if (currentLog !== undefined && currentLog > 0) {
       setLog(leafRows[currentLog - 1]?.original.id);
     }
-  }, [currentLog, leafRows]);
+  }, [currentLog, leafRows, setLog]);
 
   const handleNextItem = useCallback(() => {
     if (currentLog !== undefined && currentLog < leafRows.length - 1) {
       setLog(leafRows[currentLog + 1]?.original.id);
     }
-  }, [currentLog, leafRows]);
+  }, [currentLog, leafRows, setLog]);
 
   const { data: logData, isLoading } = useLogData(activeLogId, 'test');
 
