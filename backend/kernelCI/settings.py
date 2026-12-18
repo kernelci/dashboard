@@ -296,6 +296,11 @@ else:
             "django.core.management.call_command",
             ["prune_db", "--older-than", "180 days", "--yes"],
         ),
+        (
+            "25 * * * *",
+            "django.core.management.call_command",
+            ["sync_fact_checkouts", "--since", "2 hours"],
+        ),
     ]
 
 # Email settings for SMTP backend
