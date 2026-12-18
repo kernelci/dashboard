@@ -263,7 +263,6 @@ class Command(BaseCommand):
                         incident = IncidentFactory.create(
                             issue=issue,
                             build=build,
-                            test=None,
                             origin=issue.origin,
                             issue_version=issue.version,
                         )
@@ -275,7 +274,6 @@ class Command(BaseCommand):
                         incident = IncidentFactory.create(
                             issue=issue,
                             test=test,
-                            build=None,
                             origin=issue.origin,
                             issue_version=issue.version,
                         )
