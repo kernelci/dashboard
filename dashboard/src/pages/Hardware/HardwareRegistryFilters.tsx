@@ -52,6 +52,7 @@ const HardwareRegistryFilters = ({
       search: previousSearch => ({
         ...previousSearch,
         registryFilter: cleanRegistryFilter(draft),
+        page: undefined,
       }),
       state: s => s,
     });

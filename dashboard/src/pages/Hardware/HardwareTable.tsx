@@ -479,6 +479,7 @@ export function HardwareTable({
     getExpandedRowModel: getExpandedRowModel(),
     getRowCanExpand: row => Boolean(row.original.registry),
     getPaginationRowModel: getPaginationRowModel(),
+    autoResetPageIndex: false,
     onPaginationChange: paginationUpdater,
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
@@ -590,7 +591,7 @@ export function HardwareTable({
   const navigateWithPageSize = useCallback(
     (pageSize: number) => {
       navigate({
-        search: prev => ({ ...prev, listingSize: pageSize }),
+        search: prev => ({ ...prev, listingSize: pageSize, page: undefined }),
         state: s => s,
       });
     },

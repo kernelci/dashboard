@@ -114,6 +114,7 @@ export const SearchBoxNavigate = (): JSX.Element => {
         search: previousSearch => ({
           ...previousSearch,
           ...forwardSearch,
+          page: undefined,
         }),
       });
     },

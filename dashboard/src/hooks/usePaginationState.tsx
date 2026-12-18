@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import type { Updater, PaginationState } from '@tanstack/react-table';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 
 import type { TableKeys } from '@/utils/constants/tables';
 
@@ -12,6 +13,13 @@ const DEFAULT_PAGINATION_STATE = { pageIndex: 0, pageSize: 10 } as const;
 
 const DEFAULT_LISTING_SIZE = 10;
 
+const LISTING_PAGE_TABLES: ReadonlySet<TableKeys> = new Set([
+  'treeListing',
+  'hardwareListing',
+  'labsListing',
+  'issueListing',
+]);
+
 const findClosestGreaterNumber = (sortedList: number[], x: number): number => {
   for (let i = 0; i < sortedList.length; i++) {
     if (sortedList[i] >= x) {
@@ -22,6 +30,16 @@ const findClosestGreaterNumber = (sortedList: number[], x: number): number => {
   return sortedList.slice(-1)[0] ?? DEFAULT_LISTING_SIZE;
 };
 
+export const pageIndexFromSearch = (page: unknown): number => {
+  if (typeof page !== 'number' || !Number.isInteger(page) || page < 1) {
+    return 0;
+  }
+  return page - 1;
+};
+
+export const listingPageFromIndex = (pageIndex: number): number | undefined =>
+  pageIndex > 0 ? pageIndex + 1 : undefined;
+
 export const usePaginationState = (
   selectedTable: TableKeys,
   defaultValue?: number,
@@ -30,6 +48,9 @@ export const usePaginationState = (
   paginationUpdater: (updater: Updater<PaginationState>) => void;
 } => {
   const { showDev } = useFeatureFlag();
+  const persistPage = LISTING_PAGE_TABLES.has(selectedTable);
+  const search = useSearch({ strict: false });
+  const navigate = useNavigate();
   const [pagination, setPagination] = useState<PaginationState>(() => {
     if (defaultValue) {
       const pageSize = findClosestGreaterNumber(
@@ -50,22 +71,69 @@ export const usePaginationState = (
     return DEFAULT_PAGINATION_STATE;
   });
 
-  const paginationUpdater = (updater: Updater<PaginationState>): void => {
-    setPagination(prev => {
-      const newState = typeof updater === 'function' ? updater(prev) : updater;
-      try {
-        const serializedState = JSON.stringify(newState.pageSize);
-        window.localStorage.setItem(selectedTable, serializedState);
-      } catch {
-        // If there's an error in serializing the newState, this value won't be saved
-      }
+  const urlPageIndex = persistPage
+    ? pageIndexFromSearch('page' in search ? search.page : undefined)
+    : pagination.pageIndex;
+  const paginationState: PaginationState = {
+    pageIndex: urlPageIndex,
+    pageSize: pagination.pageSize,
+  };
 
-      return newState;
+  const paginationUpdater = (updater: Updater<PaginationState>): void => {
+    if (!persistPage) {
+      setPagination(prev => {
+        const newState =
+          typeof updater === 'function' ? updater(prev) : updater;
+        try {
+          const serializedState = JSON.stringify(newState.pageSize);
+          window.localStorage.setItem(selectedTable, serializedState);
+        } catch {
+          // If there's an error in serializing the newState, this value won't be saved
+        }
+
+        return newState;
+      });
+      return;
+    }
+
+    const next =
+      typeof updater === 'function' ? updater(paginationState) : updater;
+
+    if (next.pageSize !== paginationState.pageSize) {
+      if (showDev) {
+        try {
+          window.localStorage.setItem(
+            selectedTable,
+            JSON.stringify(next.pageSize),
+          );
+        } catch {
+          // If there's an error in serializing the page size, this value won't be saved
+        }
+      }
+      setPagination(prev => ({ ...prev, pageSize: next.pageSize }));
+      return;
+    }
+
+    if (next.pageIndex === paginationState.pageIndex) {
+      return;
+    }
+
+    void navigate({
+      to: '.',
+      search: prev => ({
+        ...prev,
+        page: listingPageFromIndex(next.pageIndex),
+      }),
+      state: s => s,
+      replace: true,
     });
   };
 
-  const return_value = showDev
-    ? { pagination, paginationUpdater }
-    : { pagination, paginationUpdater: setPagination };
-  return return_value;
+  if (!persistPage) {
+    return showDev
+      ? { pagination, paginationUpdater }
+      : { pagination, paginationUpdater: setPagination };
+  }
+
+  return { pagination: paginationState, paginationUpdater };
 };

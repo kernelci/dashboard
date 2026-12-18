@@ -5,6 +5,7 @@ import { z } from 'zod';
 import {
   makeZIntervalInDays,
   zListingSize,
+  zPage,
   type SearchSchema,
 } from '@/types/general';
 import {
@@ -22,6 +23,7 @@ export const RootSearchSchema = z.object({
   intervalInDays: makeZIntervalInDays(DEFAULT_LISTING_INTERVAL_IN_DAYS),
   treeSearch: z.string().catch(''),
   listingSize: zListingSize,
+  page: zPage,
 } satisfies SearchSchema);
 
 export const Route = createFileRoute('/_main/tree')({
