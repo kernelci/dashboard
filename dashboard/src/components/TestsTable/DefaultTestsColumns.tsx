@@ -477,10 +477,7 @@ export const defaultInnerColumns: ColumnDef<TIndividualTest>[] = [
     ),
     cell: ({ row }): JSX.Element => (
       <div className="text-nowrap">
-        <TooltipDateTime
-          dateTime={row.getValue('start_time')}
-          showLabelTime={true}
-        />
+        <TooltipDateTime dateTime={row.getValue('start_time')} showRelative />
       </div>
     ),
   },
