@@ -1,4 +1,3 @@
-import json
 from datetime import datetime
 from http import HTTPStatus
 from typing import Dict, List, Optional
@@ -11,7 +10,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from kernelCI_app.constants.localization import ClientStrings
-from kernelCI_app.helpers.errorHandling import create_api_error_response
+from kernelCI_app.helpers.errorHandling import (
+    POST_BODY_ERRORS,
+    create_api_error_response,
+    create_post_body_error_response,
+)
 from kernelCI_app.helpers.hardwareDetails import (
     assign_default_record_values,
     decide_if_is_full_record_filtered_out,
@@ -128,18 +131,8 @@ class HardwareDetailsTests(APIView):
 
         try:
             unstable_parse_post_body(instance=self, request=request)
-        except ValidationError as e:
-            return Response(data=e.json(), status=HTTPStatus.BAD_REQUEST)
-        except json.JSONDecodeError:
-            return Response(
-                data={"error": ClientStrings.INVALID_JSON_BODY},
-                status=HTTPStatus.BAD_REQUEST,
-            )
-        except (ValueError, TypeError):
-            return Response(
-                data={"error": ClientStrings.INVALID_TIMESTAMP},
-                status=HTTPStatus.BAD_REQUEST,
-            )
+        except POST_BODY_ERRORS as e:
+            return create_post_body_error_response(e)
 
         origins = listing_origin_args(self)
         trees = get_hardware_trees_data(
