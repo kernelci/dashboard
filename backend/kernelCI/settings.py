@@ -51,6 +51,58 @@ DEBUG = is_boolean_or_string_true(os.environ.get("DEBUG", False))
 
 DEBUG_SQL_QUERY = is_boolean_or_string_true(os.environ.get("DEBUG_SQL_QUERY", False))
 
+USE_FACT_BUILD_DETAILS = is_boolean_or_string_true(
+    os.environ.get("USE_FACT_BUILD_DETAILS", False)
+)
+
+USE_FACT_BUILD_HISTORY = is_boolean_or_string_true(
+    os.environ.get("USE_FACT_BUILD_HISTORY", False)
+)
+
+USE_FACT_BUILD_TESTS = is_boolean_or_string_true(
+    os.environ.get("USE_FACT_BUILD_TESTS", False)
+)
+
+USE_FACT_BUILD_ISSUES = is_boolean_or_string_true(
+    os.environ.get("USE_FACT_BUILD_ISSUES", False)
+)
+
+USE_FACT_TEST_DETAILS = is_boolean_or_string_true(
+    os.environ.get("USE_FACT_TEST_DETAILS", False)
+)
+
+USE_FACT_TEST_STATUS_HISTORY = is_boolean_or_string_true(
+    os.environ.get("USE_FACT_TEST_STATUS_HISTORY", False)
+)
+
+USE_FACT_ISSUE_BUILDS = is_boolean_or_string_true(
+    os.environ.get("USE_FACT_ISSUE_BUILDS", False)
+)
+
+USE_FACT_ISSUE_TESTS = is_boolean_or_string_true(
+    os.environ.get("USE_FACT_ISSUE_TESTS", False)
+)
+
+USE_FACT_ISSUE_LISTING = is_boolean_or_string_true(
+    os.environ.get("USE_FACT_ISSUE_LISTING", False)
+)
+
+USE_FACT_ISSUE_SEEN = is_boolean_or_string_true(
+    os.environ.get("USE_FACT_ISSUE_SEEN", False)
+)
+
+USE_FACT_ISSUE_FIRST_GOOD_CHECKOUTS = is_boolean_or_string_true(
+    os.environ.get("USE_FACT_ISSUE_FIRST_GOOD_CHECKOUTS", False)
+)
+
+USE_FACT_ISSUE_NEXT_CHECKOUT = is_boolean_or_string_true(
+    os.environ.get("USE_FACT_ISSUE_NEXT_CHECKOUT", False)
+)
+
+USE_FACT_ISSUE_TREES = is_boolean_or_string_true(
+    os.environ.get("USE_FACT_ISSUE_TREES", False)
+)
+
 # SECURITY WARNING: DO NOT PRINT PRODUCTION DB VARS
 DEBUG_DB_VARS = is_boolean_or_string_true(os.environ.get("DEBUG_DB_VARS", False))
 
@@ -295,6 +347,16 @@ else:
             "0 4 * * 0",
             "django.core.management.call_command",
             ["prune_db", "--older-than", "180 days", "--yes"],
+        ),
+        (
+            "25 * * * *",
+            "django.core.management.call_command",
+            ["sync_fact_checkouts", "--since", "2 hours"],
+        ),
+        (
+            "30 * * * *",
+            "django.core.management.call_command",
+            ["sync_fact_builds", "--since", "2 hours"],
         ),
     ]
 

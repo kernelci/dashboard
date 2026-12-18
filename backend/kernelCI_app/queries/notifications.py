@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Any, Optional
 
+from django.conf import settings
 from django.db import connection, connections
 from pydantic import ValidationError
 
@@ -553,25 +554,10 @@ def kcidb_tests_results(
     interval: str,
     group_size: int,
 ):
-    """Fetches the n-test history of searched tests in a specific tree.
+    """Return the latest tests per path, platform and build configuration.
 
-    This query:
-        - Gathers data for the tree (origin, url, branch) at every checkout prior to the searched hash;
-        - Adds a row number to the data grouping by test path, test platform and build config_name,
-          ordering by the test start_time;
-        - Limits to n tests on that history grouping;
-        - Limits only to tests that had the latest occurence in the searched hash.
-
-    Args:
-        origin: The origin to filter by
-        giturl: The git repository URL
-        branch: The git repository branch
-        hash: The git commit hash
-        path: An array of strings representing test paths to match (using LIKE)
-        interval: Time interval for filtering (such as '7 days' or '12 hours')
-        group_size: Maximum number of tests to return per group
+    Only include groups whose latest test ran on the requested commit.
     """
-
     path_params = {}
     if not paths:
         path_clause = ""
@@ -598,98 +584,74 @@ def kcidb_tests_results(
         **path_params,
     }
 
-    query = f"""
-        WITH
-            prefiltered_data AS (
-                SELECT
-                    t.id,
-                    t.path,
-                    t.status,
-                    t.start_time,
-                    t.environment_misc->>'platform' AS platform,
-                    b.architecture,
-                    b.compiler,
-                    b.config_name,
-                    c.git_commit_hash
-                FROM tests t
-                    JOIN builds b ON t.build_id = b.id
-                    JOIN checkouts c ON b.checkout_id = c.id
-                WHERE t.origin = %(origin)s
-                    AND c.git_repository_url = %(giturl)s
-                    AND c.git_repository_branch = %(branch)s
-                    {path_clause}
-                    AND t.environment_misc->>'platform' != 'kubernetes'
-                    AND C.start_time <= (
-                        SELECT
-                            MAX(start_time)
-                        FROM
-                            checkouts
-                        WHERE
-                            git_commit_hash = %(hash)s
-                    )
-                    AND c.start_time >= NOW() - INTERVAL %(interval)s
-                    AND b.start_time >= NOW() - INTERVAL %(interval)s
-                    AND t.start_time >= NOW() - INTERVAL %(interval)s
-            ),
-            ranked_data AS (
-                SELECT
-                    *,
-                    -- Using the same PARTITION BY in both window functions
-                    -- may allow the query optimizer to reuse partitioning
-                    ROW_NUMBER() OVER (
-                        PARTITION BY
-                            path,
-                            platform,
-                            config_name,
-                            architecture,
-                            compiler
-                        ORDER BY
-                            start_time DESC NULLS LAST
-                    ) AS rn,
-                    FIRST_VALUE(git_commit_hash) OVER (
-                        PARTITION BY
-                            path,
-                            platform,
-                            config_name,
-                            architecture,
-                            compiler
-                        ORDER BY
-                            start_time DESC NULLS LAST
-                    ) AS first_hash_by_group
-                FROM
-                    prefiltered_data
-            )
-        SELECT
-            id,
-            path,
-            status,
-            start_time,
-            platform,
-            architecture,
-            compiler,
-            config_name,
-            git_commit_hash,
-            rn
-        FROM
-            ranked_data
-        WHERE
-            rn <= %(group_size)s
-            AND first_hash_by_group = %(hash)s
-        ORDER BY
-            path,
-            platform,
-            config_name,
-            architecture,
-            compiler,
-            start_time DESC NULLS LAST;
-        """
-
+    sql = _history_sql(path_clause, use_facts=settings.USE_FACT_BUILD_HISTORY)
     with connection.cursor() as cursor:
-        cursor.execute(query, params)
-        # TODO: check if it is possible to remove dict_fetchall.
-        # dict_fetchall has a performance impact and this query returns many rows,
-        # so they shouldn't be together
-        return dict_fetchall(cursor=cursor)
+        cursor.execute(sql, params)
+        return dict_fetchall(cursor)
+
+
+def _history_sql(path_clause: str, *, use_facts: bool) -> str:
+    if use_facts:
+        # Joining labels here lets PostgreSQL resolve them before expanding builds to tests.
+        joins = """
+            FROM fact_builds b
+            JOIN fact_checkouts fc ON fc.id = b.checkout_id
+            JOIN checkouts c ON c.id = fc.kci_id
+            LEFT JOIN lookup_config_name cfg ON cfg.id = b.config_name_id
+            LEFT JOIN lookup_architecture arch ON arch.id = b.architecture_id
+            LEFT JOIN lookup_compiler comp ON comp.id = b.compiler_id
+            JOIN tests t ON t.build_id = b.kci_id
+        """
+        dimensions = """
+            b.config_name_id, b.architecture_id, b.compiler_id,
+            arch.value AS architecture, comp.value AS compiler, cfg.value AS config_name
+        """
+        keys = "config_name_id, architecture_id, compiler_id"
+    else:
+        joins = """
+            FROM tests t
+            JOIN builds b ON b.id = t.build_id
+            JOIN checkouts c ON c.id = b.checkout_id
+        """
+        dimensions = "b.config_name, b.architecture, b.compiler"
+        keys = "config_name, architecture, compiler"
+
+    return f"""
+        WITH prefiltered_data AS (
+            SELECT
+                t.id, t.path, t.status, t.start_time,
+                t.environment_misc->>'platform' AS platform,
+                {dimensions},
+                c.git_commit_hash
+            {joins}
+            WHERE t.origin = %(origin)s
+                AND c.git_repository_url = %(giturl)s
+                AND c.git_repository_branch = %(branch)s
+                {path_clause}
+                AND t.environment_misc->>'platform' != 'kubernetes'
+                AND c.start_time <= (
+                    SELECT MAX(start_time) FROM checkouts WHERE git_commit_hash = %(hash)s
+                )
+                AND c.start_time >= NOW() - INTERVAL %(interval)s
+                AND b.start_time >= NOW() - INTERVAL %(interval)s
+                AND t.start_time >= NOW() - INTERVAL %(interval)s
+        ),
+        ranked_data AS (
+            SELECT *,
+                ROW_NUMBER() OVER history AS rn,
+                FIRST_VALUE(git_commit_hash) OVER history AS first_hash_by_group
+            FROM prefiltered_data
+            WINDOW history AS (
+                PARTITION BY path, platform, {keys}
+                ORDER BY start_time DESC NULLS LAST, id
+            )
+        )
+        SELECT r.id, r.path, r.status, r.start_time, r.platform,
+            r.architecture, r.compiler, r.config_name, r.git_commit_hash, r.rn
+        FROM ranked_data r
+        WHERE r.rn <= %(group_size)s AND r.first_hash_by_group = %(hash)s
+        ORDER BY r.path, r.platform, config_name, architecture, compiler, r.rn
+    """
 
 
 def get_issues_summary_data(*, checkout_ids: list[str]) -> list[dict]:

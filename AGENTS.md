@@ -36,6 +36,7 @@ Human onboarding and contribution process live in [docs/Onboarding.md](docs/Onbo
 | Need | Path |
 | --- | --- |
 | Layout of the DB | [backend/docs/database-logic.md](backend/docs/database-logic.md) |
+| Build reader migration (#2277) | [backend/docs/builds-readers.md](backend/docs/builds-readers.md) |
 | Adding or changing a filter | [docs/filters.md](docs/filters.md) |
 | API request/response contract | `backend/schema.yml` — regenerate with [backend/generate-schema.sh](backend/generate-schema.sh) |
 | URL ↔ endpoint map | [backend/kernelCI_app/urls.py](backend/kernelCI_app/urls.py) |
