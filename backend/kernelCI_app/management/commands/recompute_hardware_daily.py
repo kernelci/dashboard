@@ -146,7 +146,9 @@ LEFT JOIN platform_compatibles pc USING (checkout_id, platform)
 
 
 class Command(BaseCommand):
-    help = "Recompute the hardware daily aggregates from fact checkouts, builds and tests"
+    help = (
+        "Recompute the hardware daily aggregates from fact checkouts, builds and tests"
+    )
 
     def add_arguments(self, parser):
         parser.add_argument(
