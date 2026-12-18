@@ -15,9 +15,11 @@ from kernelCI_app.management.commands.helpers.aggregation_helpers import (
     simplify_status,
     update_tree_listing,
 )
+from kernelCI_app.management.commands.sync_fact_checkouts import seed_fact_checkouts
 from kernelCI_app.models import (
     Builds,
     Checkouts,
+    FactCheckouts,
     HardwareDailyBuilds,
     HardwareDailyTests,
     HardwareStatus,
@@ -160,18 +162,15 @@ class Command(BaseCommand):
         Tests.objects.all().delete()
         Builds.objects.all().delete()
         Labs.objects.all().delete()
+        FactCheckouts.objects.all().delete()
         Checkouts.objects.all().delete()
 
     def create_checkouts(self, *, count: int) -> list[Checkouts]:
-        """Create checkouts with realistic data including specific test data."""
-        self.stdout.write(f"Creating {count} checkouts...")
+        """Create fact checkout examples, including the fixed integration fixtures."""
+        self.stdout.write(f"Creating {count} fact checkouts...")
 
-        checkouts = []
-
-        for _ in range(count):
-            checkout = CheckoutFactory.create()
-            checkouts.append(checkout)
-
+        checkouts = [CheckoutFactory.build() for _ in range(count)]
+        seed_fact_checkouts(checkouts)
         return checkouts
 
     def create_builds(self, *, checkouts: list[Checkouts]) -> list[Builds]:
@@ -264,6 +263,7 @@ class Command(BaseCommand):
                         incident = IncidentFactory.create(
                             issue=issue,
                             build=build,
+                            test=None,
                             origin=issue.origin,
                             issue_version=issue.version,
                         )
@@ -275,6 +275,7 @@ class Command(BaseCommand):
                         incident = IncidentFactory.create(
                             issue=issue,
                             test=test,
+                            build=None,
                             origin=issue.origin,
                             issue_version=issue.version,
                         )

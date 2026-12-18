@@ -6,22 +6,18 @@ import pytest
 from django.db import connection
 from django.utils import timezone
 
+from kernelCI_app.management.commands.sync_fact_checkouts import seed_fact_checkouts
 from kernelCI_app.models import Builds, Checkouts, Incidents, Issues
 from kernelCI_app.models import Tests as Results
 from kernelCI_app.queries.hardware import get_hardware_details_summary
 from kernelCI_app.queries.tree import incident_lookup_join
-from kernelCI_app.tests.integrationTests.fact_checkouts_read_test import (
-    sync_copied_checkouts,
-)
 
 pytestmark = pytest.mark.django_db
 
 
 def test_incident_lookup_matches_the_or_join():
     now = timezone.now()
-    checkout = Checkouts.objects.create(
-        id="checkout", origin="maestro", field_timestamp=now
-    )
+    checkout = Checkouts(id="checkout", origin="maestro", field_timestamp=now)
     build = Builds.objects.create(id="build", origin="maestro", checkout=checkout)
     other = Builds.objects.create(id="other", origin="maestro", checkout=checkout)
     bare = Builds.objects.create(id="bare", origin="maestro", checkout=checkout)
@@ -79,17 +75,20 @@ def test_incident_lookup_matches_the_or_join():
 def test_platform_match_is_counted_once():
     now = timezone.now()
     url = "https://example.invalid/linux.git"
-    Checkouts.objects.create(
-        id="checkout",
-        origin="maestro",
-        tree_name="mainline",
-        git_repository_url=url,
-        git_repository_branch="master",
-        git_commit_hash="abc",
-        start_time=now,
-        field_timestamp=now,
+    seed_fact_checkouts(
+        [
+            Checkouts(
+                id="checkout",
+                origin="maestro",
+                tree_name="mainline",
+                git_repository_url=url,
+                git_repository_branch="master",
+                git_commit_hash="abc",
+                start_time=now,
+                field_timestamp=now,
+            )
+        ]
     )
-    sync_copied_checkouts()
     build = Builds.objects.create(
         id="build",
         origin="maestro",

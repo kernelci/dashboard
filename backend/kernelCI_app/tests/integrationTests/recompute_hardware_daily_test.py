@@ -8,6 +8,7 @@ from django.db import connections
 
 from kernelCI_app.constants.general import MAESTRO_DUMMY_BUILD_PREFIX
 from kernelCI_app.management.commands.recompute_hardware_daily import lock_key
+from kernelCI_app.management.commands.sync_fact_checkouts import seed_fact_checkouts
 from kernelCI_app.models import (
     HardwareDailyBuilds,
     HardwareDailyTests,
@@ -21,7 +22,9 @@ DAY_START = datetime(2026, 7, 15, 10, tzinfo=timezone.utc)
 
 
 def _checkout(**kwargs):
-    return CheckoutFactory(start_time=DAY_START, **kwargs)
+    checkout = CheckoutFactory.build(start_time=DAY_START, **kwargs)
+    seed_fact_checkouts([checkout])
+    return checkout
 
 
 def _test_on(
@@ -62,7 +65,8 @@ def test_boot_and_test_counters_are_split():
     _test_on(build, "pA", path="boot", status=None)
     _test_on(build, "pA", path="ltp.x", status="SKIP")
     _test_on(build, "pA", path=None, status="PASS")
-    other_day = CheckoutFactory(start_time=DAY_START - timedelta(days=1))
+    other_day = CheckoutFactory.build(start_time=DAY_START - timedelta(days=1))
+    seed_fact_checkouts([other_day])
     _test_on(BuildFactory(checkout=other_day, status="PASS"), "pA", path="boot")
 
     _recompute()

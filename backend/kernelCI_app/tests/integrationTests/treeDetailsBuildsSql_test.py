@@ -25,12 +25,10 @@ from kernelCI_app.helpers.treeDetails import (
     get_build,
     get_current_row_data,
 )
+from kernelCI_app.management.commands.sync_fact_checkouts import seed_fact_checkouts
 from kernelCI_app.models import Builds, Checkouts, Incidents, Issues, Labs
 from kernelCI_app.queries.tree import get_tree_data
 from kernelCI_app.queries.treeBuilds import get_tree_builds_response
-from kernelCI_app.tests.integrationTests.fact_checkouts_read_test import (
-    sync_copied_checkouts,
-)
 from kernelCI_app.views.treeDetailsBuildsView import (
     TreeDetailsBuilds,
     TreeDetailsBuildsDirect,
@@ -94,7 +92,7 @@ def canonical(response):
 @pytest.fixture
 def dataset():
     cache.clear()
-    checkout = Checkouts.objects.create(
+    checkout = Checkouts(
         id="checkout",
         origin="maestro",
         tree_name="fixture",
@@ -104,6 +102,7 @@ def dataset():
         git_commit_tags=["v-test"],
         field_timestamp=timezone.now(),
     )
+    seed_fact_checkouts([checkout])
     lab = Labs.objects.create(name="registered-lab")
     a = Issues.objects.create(
         id="a", version=1, origin="maestro", field_timestamp=timezone.now()
@@ -174,7 +173,6 @@ def dataset():
         Builds.objects.create(
             id=build_id, checkout=checkout, origin="maestro", status="FAIL"
         )
-    sync_copied_checkouts()
     yield checkout
     cache.clear()
 
@@ -290,8 +288,8 @@ def test_empty_checkout_and_dummy_only_contract(
     checkouts, add_dummy, django_assert_num_queries
 ):
     cache.clear()
-    for index in range(checkouts):
-        checkout = Checkouts.objects.create(
+    made = [
+        Checkouts(
             id=f"empty-{index}",
             origin="maestro",
             tree_name="fixture",
@@ -299,11 +297,13 @@ def test_empty_checkout_and_dummy_only_contract(
             git_commit_hash="abc",
             field_timestamp=timezone.now(),
         )
+        for index in range(checkouts)
+    ]
+    seed_fact_checkouts(made)
     if add_dummy:
         Builds.objects.create(
-            id="maestro:dummy_test", origin="maestro", checkout=checkout
+            id="maestro:dummy_test", origin="maestro", checkout=made[-1]
         )
-    sync_copied_checkouts()
     filters = FilterParams(RequestFactory().get("/"))
     expected = legacy_response(filters, **IDENTITY)
     assert get_tree_builds_response(filters=filters, **IDENTITY) == expected
@@ -366,7 +366,7 @@ def test_matching_issue_timestamp_preserves_order(dataset):
 
 
 def test_multiple_checkouts_do_not_mix_build_metadata(dataset):
-    rerun = Checkouts.objects.create(
+    rerun = Checkouts(
         id="rerun",
         origin="maestro",
         tree_name="fixture",
@@ -375,10 +375,10 @@ def test_multiple_checkouts_do_not_mix_build_metadata(dataset):
         git_commit_hash="abc",
         field_timestamp=timezone.now(),
     )
+    seed_fact_checkouts([rerun])
     Builds.objects.create(
         id="rerun-build", origin="maestro", checkout=rerun, status="PASS"
     )
-    sync_copied_checkouts()
     filters = FilterParams(RequestFactory().get("/"))
     actual = get_tree_builds_response(filters=filters, **IDENTITY)
     assert canonical(actual) == canonical(legacy_response(filters, **IDENTITY))
@@ -389,7 +389,7 @@ def test_multiple_checkouts_do_not_mix_build_metadata(dataset):
 @pytest.mark.parametrize("branch", [None, ""])
 def test_null_branch_and_url_selection(branch):
     cache.clear()
-    checkout = Checkouts.objects.create(
+    checkout = Checkouts(
         id="null-url",
         origin="maestro",
         tree_name="fixture",
@@ -398,10 +398,10 @@ def test_null_branch_and_url_selection(branch):
         git_commit_hash="abc",
         field_timestamp=timezone.now(),
     )
+    seed_fact_checkouts([checkout])
     Builds.objects.create(
         id="null-build", checkout=checkout, origin="maestro", status="PASS"
     )
-    sync_copied_checkouts()
     filters = FilterParams(RequestFactory().get("/"))
     identity = dict(IDENTITY, git_branch=branch)
     assert get_tree_builds_response(filters=filters, **identity) == legacy_response(
@@ -411,16 +411,19 @@ def test_null_branch_and_url_selection(branch):
 
 
 def test_commit_tag_uses_latest_hash_before_tree_selection(dataset):
-    Checkouts.objects.create(
-        id="other-tree",
-        origin="maestro",
-        tree_name="other",
-        git_repository_branch="master",
-        git_commit_hash="new-hash",
-        git_commit_tags=["v-test"],
-        field_timestamp=timezone.now() + timedelta(days=1),
+    seed_fact_checkouts(
+        [
+            Checkouts(
+                id="other-tree",
+                origin="maestro",
+                tree_name="other",
+                git_repository_branch="master",
+                git_commit_hash="new-hash",
+                git_commit_tags=["v-test"],
+                field_timestamp=timezone.now() + timedelta(days=1),
+            )
+        ]
     )
-    sync_copied_checkouts()
     filters = FilterParams(RequestFactory().get("/"))
     identity = dict(IDENTITY, commit_hash="v-test")
     assert get_tree_builds_response(filters=filters, **identity) == legacy_response(

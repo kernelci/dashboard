@@ -1,4 +1,4 @@
-"""Rebuild hardware_daily_* for a UTC checkout day from raw checkouts/builds/tests.
+"""Rebuild hardware_daily_* for a UTC checkout day from fact checkouts, builds, and tests.
 
 Idempotent: DELETE + INSERT. If raw is gone but aggregates exist, roll back.
 """
@@ -44,7 +44,7 @@ DAY_TESTS = f"""
         {_BUCKET.format(col="b.status")} AS build_result
     FROM tests t
     JOIN builds b ON b.id = t.build_id
-    JOIN checkouts c ON c.id = b.checkout_id
+    JOIN fact_checkouts_read c ON c.id = b.checkout_id
     WHERE c.start_time >= %(day)s::timestamp AT TIME ZONE 'UTC'
       AND c.start_time < (%(day)s::date + 1)::timestamp AT TIME ZONE 'UTC'
       AND t.environment_misc ->> 'platform' IS NOT NULL
@@ -146,7 +146,7 @@ LEFT JOIN platform_compatibles pc USING (checkout_id, platform)
 
 
 class Command(BaseCommand):
-    help = "Recompute the hardware daily aggregates from checkouts, builds and tests"
+    help = "Recompute the hardware daily aggregates from fact checkouts, builds and tests"
 
     def add_arguments(self, parser):
         parser.add_argument(

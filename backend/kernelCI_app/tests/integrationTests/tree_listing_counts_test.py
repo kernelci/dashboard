@@ -6,6 +6,7 @@ from django.core.management import call_command
 from kernelCI_app.management.commands.helpers.aggregation_helpers import (
     update_tree_listing,
 )
+from kernelCI_app.management.commands.sync_fact_checkouts import seed_fact_checkouts
 from kernelCI_app.models import TreeListing
 from kernelCI_app.tests.factories import BuildFactory, CheckoutFactory, TestFactory
 
@@ -19,9 +20,16 @@ TREE = {
 
 @pytest.mark.django_db
 def test_counts_every_checkout_of_the_tree_commit():
-    checkout = CheckoutFactory(id="listing_checkout", git_commit_hash="abc", **TREE)
-    same_commit = CheckoutFactory(id="listing_rerun", git_commit_hash="abc", **TREE)
-    other_commit = CheckoutFactory(id="listing_other", git_commit_hash="def", **TREE)
+    checkout = CheckoutFactory.build(
+        id="listing_checkout", git_commit_hash="abc", **TREE
+    )
+    same_commit = CheckoutFactory.build(
+        id="listing_rerun", git_commit_hash="abc", **TREE
+    )
+    other_commit = CheckoutFactory.build(
+        id="listing_other", git_commit_hash="def", **TREE
+    )
+    seed_fact_checkouts([checkout, same_commit, other_commit])
     update_tree_listing([checkout, other_commit])
 
     parent = BuildFactory(checkout=checkout, status="PASS")

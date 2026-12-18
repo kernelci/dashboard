@@ -22,13 +22,11 @@ from kernelCI_app.helpers.treeDetails import (
     decide_if_is_test_filtered_out,
     get_current_row_data,
 )
+from kernelCI_app.management.commands.sync_fact_checkouts import seed_fact_checkouts
 from kernelCI_app.models import Builds, Checkouts, Incidents, Issues, Labs
 from kernelCI_app.models import Tests as Results
 from kernelCI_app.queries.tree import get_tree_data
 from kernelCI_app.queries.treeTestHistory import get_tree_test_history_response
-from kernelCI_app.tests.integrationTests.fact_checkouts_read_test import (
-    sync_copied_checkouts,
-)
 from kernelCI_app.typeModels.commonDetails import TestHistoryItem as HistoryItem
 from kernelCI_app.utils import is_boot
 from kernelCI_app.views.treeDetailsBootsView import (
@@ -111,7 +109,7 @@ def canonical(response):
 @pytest.fixture
 def dataset(data_type):
     cache.clear()
-    checkout = Checkouts.objects.create(
+    checkout = Checkouts(
         id="checkout",
         origin="maestro",
         tree_name="fixture",
@@ -121,6 +119,7 @@ def dataset(data_type):
         git_commit_tags=["v-test"],
         field_timestamp=timezone.now(),
     )
+    seed_fact_checkouts([checkout])
     build = Builds.objects.create(
         id="build",
         origin="maestro",
@@ -241,7 +240,6 @@ def dataset(data_type):
     Incidents.objects.create(
         id="build-only", origin="maestro", build=build, issue=a, issue_version=1
     )
-    sync_copied_checkouts()
     yield checkout
     cache.clear()
 
@@ -397,8 +395,8 @@ def test_missing_checkout_and_empty_history(
     data_type, checkouts, with_build, django_assert_num_queries
 ):
     cache.clear()
-    for i in range(checkouts):
-        checkout = Checkouts.objects.create(
+    made = [
+        Checkouts(
             id=f"empty-{i}",
             origin="maestro",
             tree_name="fixture",
@@ -406,9 +404,11 @@ def test_missing_checkout_and_empty_history(
             git_commit_hash="abc",
             field_timestamp=timezone.now(),
         )
+        for i in range(checkouts)
+    ]
+    seed_fact_checkouts(made)
     if with_build:
-        Builds.objects.create(id="no-tests", checkout=checkout, origin="maestro")
-    sync_copied_checkouts()
+        Builds.objects.create(id="no-tests", checkout=made[-1], origin="maestro")
     filters = FilterParams(RequestFactory().get("/"))
     expected = legacy_response(filters, data_type, **IDENTITY)
     assert (

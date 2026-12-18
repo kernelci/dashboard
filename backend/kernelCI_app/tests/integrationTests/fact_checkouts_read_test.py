@@ -1,13 +1,12 @@
-"""Tree details reads the copied fact rows, filtered by checkout_trees.id."""
+"""Tree details reads fact checkout examples, filtered by checkout_trees.id."""
 
 import pytest
-from django.core.management import call_command
 from django.db import connection
 from django.utils import timezone
 
 from kernelCI_app.helpers.treeDetails import get_current_row_data
+from kernelCI_app.management.commands.sync_fact_checkouts import seed_fact_checkouts
 from kernelCI_app.models import Checkouts
-from kernelCI_app.queries.fact_checkouts_read import FACT_CHECKOUTS_READ_SQL
 from kernelCI_app.queries.tree import get_tree_details_data
 
 _URL = "https://git.kernel.org/torvalds/linux.git"
@@ -25,14 +24,9 @@ def _checkout(checkout_id, **fields):
         "field_timestamp": now,
     }
     defaults.update(fields)
-    return Checkouts.objects.create(id=checkout_id, **defaults)
-
-
-def sync_copied_checkouts():
-    # Migrations are off in the test settings, so the view is created here.
-    with connection.cursor() as cursor:
-        cursor.execute(FACT_CHECKOUTS_READ_SQL)
-    call_command("sync_fact_checkouts")
+    checkout = Checkouts(id=checkout_id, **defaults)
+    seed_fact_checkouts([checkout])
+    return checkout
 
 
 def _checkout_ids(**params):
@@ -47,7 +41,7 @@ def _checkout_ids(**params):
 
 
 @pytest.mark.django_db
-def test_tree_details_reads_copied_fact_checkouts():
+def test_tree_details_reads_fact_checkouts():
     message = "subject line\nbody line"
     wanted = _checkout(
         "maestro:fact-read",
@@ -56,7 +50,6 @@ def test_tree_details_reads_copied_fact_checkouts():
         git_commit_tags=["v9"],
     )
     other = _checkout("maestro:fact-other", tree_name="other")
-    sync_copied_checkouts()
 
     with connection.cursor() as cursor:
         cursor.execute(

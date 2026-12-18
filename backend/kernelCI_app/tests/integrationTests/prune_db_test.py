@@ -9,6 +9,7 @@ from django.core.management.base import CommandError
 from django.db import OperationalError, connection, transaction
 from django.utils import timezone
 
+from kernelCI_app.management.commands.sync_fact_checkouts import seed_fact_checkouts
 from kernelCI_app.models import (
     Builds,
     Checkouts,
@@ -63,6 +64,7 @@ def test_hardware_daily_pruned_by_checkout_day():
         status="PASS",
         field_timestamp=_days_ago(1),
     )
+    seed_fact_checkouts([checkout])
     call_command("recompute_hardware_daily", day=checkout_time.date())
 
     assert HardwareDailyBuilds.objects.filter(checkout_id=checkout.id).exists()
@@ -90,6 +92,7 @@ def test_tables_target_only_hardware_daily():
         status="PASS",
         field_timestamp=_days_ago(30),
     )
+    seed_fact_checkouts([checkout])
     call_command("recompute_hardware_daily", day=checkout_time.date())
 
     _prune(yes=True, tables=["hardware_daily_builds"])
@@ -205,6 +208,7 @@ def test_origins_limit_hardware_daily_prune():
         status="PASS",
         field_timestamp=_days_ago(1),
     )
+    seed_fact_checkouts([kept_checkout, pruned_checkout])
     call_command("recompute_hardware_daily", day=checkout_time.date())
 
     _prune(yes=True, origins=["prune-me"])
@@ -258,6 +262,7 @@ def test_tables_tests_only():
         field_timestamp=_days_ago(30),
     )
     recent_test = TestFactory(build=build, field_timestamp=_days_ago(1))
+    seed_fact_checkouts([checkout])
     call_command("recompute_hardware_daily", day=checkout_time.date())
 
     _prune(yes=True, tables=["tests"])

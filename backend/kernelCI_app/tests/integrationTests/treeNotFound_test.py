@@ -9,11 +9,9 @@ from kcidev.libs.dashboard import dashboard_fetch_summary
 from rest_framework.test import APIClient
 
 import requests
+from kernelCI_app.management.commands.sync_fact_checkouts import seed_fact_checkouts
 from kernelCI_app.models import Builds, Checkouts
 from kernelCI_app.queries.tree import get_tree_not_found
-from kernelCI_app.tests.integrationTests.fact_checkouts_read_test import (
-    sync_copied_checkouts,
-)
 
 pytestmark = pytest.mark.django_db
 HASH = "29c6cdaac04a6989a7ed4ae4275ce4244e617f58"
@@ -23,7 +21,7 @@ BASE = f"/api/tree/stable/linux-6.1.y/{HASH}"
 @pytest.fixture(autouse=True)
 def checkout():
     cache.clear()
-    row = Checkouts.objects.create(
+    checkout = Checkouts(
         id="not-found-checkout",
         origin="maestro",
         tree_name="stable",
@@ -32,8 +30,8 @@ def checkout():
         git_commit_hash=HASH,
         git_commit_tags=["v6.1"],
     )
-    sync_copied_checkouts()
-    return row
+    seed_fact_checkouts([checkout])
+    return checkout
 
 
 @pytest.mark.parametrize("endpoint", ["summary", "full"])
@@ -82,14 +80,17 @@ def test_existing_commit_or_tag_needs_only_one_existence_query(
 
 
 def test_commit_on_another_branch_is_missing(checkout):
-    Checkouts.objects.create(
-        id="other-branch",
-        origin="maestro",
-        tree_name="stable",
-        git_repository_branch="linux-6.2.y",
-        git_commit_hash="other-hash",
+    seed_fact_checkouts(
+        [
+            Checkouts(
+                id="other-branch",
+                origin="maestro",
+                tree_name="stable",
+                git_repository_branch="linux-6.2.y",
+                git_commit_hash="other-hash",
+            )
+        ]
     )
-    sync_copied_checkouts()
     response = APIClient().get(f"/api/tree/stable/linux-6.2.y/{HASH}/summary")
     assert response.status_code == 200
     assert response.json()["resource"] == "commit"
