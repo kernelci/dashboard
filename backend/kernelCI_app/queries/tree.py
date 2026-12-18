@@ -1034,6 +1034,11 @@ def get_tree_commit_history_hashes_aggregated(
             {build_lab_clause}
         GROUP BY
             c.id,
+            c.git_commit_hash,
+            c.git_commit_name,
+            c.git_commit_tags,
+            c.start_time,
+            c.origin,
             builds.status,
             builds.compiler,
             builds.architecture,
@@ -1081,6 +1086,9 @@ def get_tree_commit_history_hashes_aggregated(
             {test_lab_clause}
         GROUP BY
             c.id,
+            c.git_commit_hash,
+            c.git_commit_name,
+            c.git_commit_tags,
             c.start_time,
             c.origin,
             tests.status,
