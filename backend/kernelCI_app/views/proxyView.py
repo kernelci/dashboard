@@ -1,10 +1,11 @@
 from fnmatch import fnmatch
 from http import HTTPStatus
-from urllib.parse import ParseResult, urlparse
 
 from django.http import HttpResponse
 from drf_spectacular.utils import extend_schema
 from rest_framework.views import APIView
+from urllib3.exceptions import LocationParseError
+from urllib3.util import Url, parse_url
 
 import requests
 from kernelCI_app.constants.localization import ClientStrings
@@ -32,8 +33,8 @@ ALLOWED_S3_PATHS = [
 ]
 
 
-def is_valid_url(parsed_url: ParseResult) -> bool:
-    if not parsed_url.scheme or not parsed_url.netloc:
+def is_valid_url(parsed_url: Url) -> bool:
+    if not parsed_url.scheme or not parsed_url.host:
         return False
 
     if parsed_url.scheme not in ["http", "https"]:
@@ -42,11 +43,11 @@ def is_valid_url(parsed_url: ParseResult) -> bool:
     return True
 
 
-def is_allowed_domain(parsed_url: ParseResult) -> bool:
-    if not any(fnmatch(parsed_url.hostname, pattern) for pattern in ALLOWED_DOMAINS):
+def is_allowed_domain(parsed_url: Url) -> bool:
+    if not any(fnmatch(parsed_url.host, pattern) for pattern in ALLOWED_DOMAINS):
         return False
 
-    if parsed_url.hostname == "s3.amazonaws.com":
+    if parsed_url.host == "s3.amazonaws.com":
         if not any(
             parsed_url.path.startswith(allowed_path)
             for allowed_path in ALLOWED_S3_PATHS
@@ -69,7 +70,14 @@ class ProxyView(APIView):
                 error_message=ClientStrings.PROXY_INVALID_URL
             )
 
-        parsed_url = urlparse(url)
+        # Parse with the same parser requests uses, so the host checked here is the host fetched.
+        # urllib.parse.urlparse reads "host\@allowed" as userinfo and would let it through.
+        try:
+            parsed_url = parse_url(url)
+        except LocationParseError:
+            return create_api_error_response(
+                error_message=ClientStrings.PROXY_INVALID_URL
+            )
 
         if not is_valid_url(parsed_url):
             return create_api_error_response(
