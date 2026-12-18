@@ -61,6 +61,7 @@ export const commonTreeTableColumns: ColumnDef<TreeListingItem>[] = [
         column={column}
         intlKey="treeListing.checkoutStart"
         tooltipId="treeListing.checkoutStartTooltip"
+        tooltipLabelId="treeListing.checkoutStartHelp"
       />
     ),
     cell: ({ row }): JSX.Element => (

@@ -19,6 +19,7 @@ export interface ITableHeader<T> {
   sortable?: boolean;
   intlKey: MessagesKey;
   tooltipId?: MessagesKey;
+  tooltipLabelId?: MessagesKey;
 }
 
 const sortingMethods = ['asc', 'desc', 'false'] as const;
@@ -38,6 +39,7 @@ export const TableHeader = <T,>({
   sortable = true,
   intlKey,
   tooltipId,
+  tooltipLabelId,
 }: ITableHeader<T>): JSX.Element => {
   return (
     <span className="flex">
@@ -55,6 +57,7 @@ export const TableHeader = <T,>({
           triggerClassName="ml-2"
           contentClassName="font-normal whitespace-pre-line"
           tooltipId={tooltipId}
+          labelId={tooltipLabelId}
         />
       )}
     </span>

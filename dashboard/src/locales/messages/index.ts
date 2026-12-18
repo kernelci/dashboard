@@ -519,8 +519,8 @@ export const messages = {
     'treeDetails.notFound': 'No results available for this tree/branch/commit',
     'treeDetails.testsHistory': 'Tests History',
     'treeListing.checkoutStart': 'Checkout start',
-    'treeListing.checkoutStartTooltip':
-      'When this checkout started, not when test results were received.',
+    'treeListing.checkoutStartHelp': 'Help about checkout start',
+    'treeListing.checkoutStartTooltip': 'When this checkout started.',
     'treeListing.description': 'List of trees for kernel builds and tests',
     'treeListing.notFound': 'No tree information available',
     'treeListing.title': 'Tree Listing ― KCI Dashboard',
