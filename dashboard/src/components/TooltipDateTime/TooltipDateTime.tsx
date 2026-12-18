@@ -65,13 +65,21 @@ const TooltipDateTime = ({
   }
 
   const { date, time, tz, relative } = parts;
+  const tooltipAddsDetail = showRelative || !showLabelTime || !showLabelTZ;
+  const labelTabIndex = showTooltip && tooltipAddsDetail ? 0 : undefined;
   const label = showRelative ? (
-    <div className="text-start">
+    <div
+      className="text-start focus-visible:outline-2 focus-visible:outline-offset-2"
+      tabIndex={labelTabIndex}
+    >
       {message && <span className="pl-2">{message}</span>}
       <FormattedMessage id="global.timeAgo" values={{ time: relative }} />
     </div>
   ) : (
-    <span className="text-center">
+    <span
+      className="text-center focus-visible:outline-2 focus-visible:outline-offset-2"
+      tabIndex={labelTabIndex}
+    >
       {date} {showLabelTime ? time : ''} {showLabelTZ ? tz : ''}
     </span>
   );
@@ -88,8 +96,6 @@ const TooltipDateTime = ({
       {showTooltip && <TooltipContent>{details}</TooltipContent>}
     </Tooltip>
   );
-  const tooltipAddsDetail = showRelative || !showLabelTime || !showLabelTZ;
-
   if (!showTooltip || !tooltipAddsDetail) {
     return tooltip;
   }
