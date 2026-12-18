@@ -317,7 +317,8 @@ export type SearchParamsKeys =
   | 'startTimestampInSeconds'
   | 'endTimestampInSeconds'
   | 'issueVersion'
-  | 'logOpen';
+  | 'logOpen'
+  | 'logId';
 export type SearchSchema = Partial<Record<SearchParamsKeys, ZodTypeAny>>;
 
 const requestFilters = {

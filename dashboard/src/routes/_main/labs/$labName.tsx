@@ -9,6 +9,7 @@ import {
   type SearchSchema,
   zDiffFilter,
 } from '@/types/general';
+import { zLogId } from '@/types/commonDetails';
 import {
   defaultValidadorValues,
   zPossibleTabValidator,
@@ -32,6 +33,7 @@ const labDetailsSearchSchema = z.object({
     .default(null),
   tableFilter: zTableFilterInfoValidator,
   diffFilter: zDiffFilter,
+  logId: zLogId,
 } satisfies SearchSchema);
 
 export const Route = createFileRoute('/_main/labs/$labName')({

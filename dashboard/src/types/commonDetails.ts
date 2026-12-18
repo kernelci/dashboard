@@ -67,3 +67,5 @@ export const zLogOpen = z
   .boolean()
   .catch(DEFAULT_LOG_OPEN)
   .default(DEFAULT_LOG_OPEN);
+
+export const zLogId = z.string().min(1).optional().catch(undefined);

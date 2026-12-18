@@ -16,6 +16,7 @@ import {
   type SearchSchema,
   zDiffFilter,
 } from '@/types/general';
+import { zLogId } from '@/types/commonDetails';
 
 const defaultValues = {
   currentPageTab: defaultValidadorValues.tab,
@@ -42,6 +43,7 @@ const hardwareDetailsSearchSchema = z
       .default(DEFAULT_HARDWARE_DIFF_FILTER)
       .catch(DEFAULT_HARDWARE_DIFF_FILTER),
     hardwareSearch: z.string().catch(''),
+    logId: zLogId,
   } satisfies SearchSchema)
   // Old `?o=` is the test origin, with checkout and build origin open.
   // Root injects maestro, so only another value is mapped and those defaults are dropped.
