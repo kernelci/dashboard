@@ -15,8 +15,7 @@ def get_origins(interval_in_days) -> list[dict[str, str]]:
             SELECT
                 DISTINCT C.ORIGIN AS origin,
                 'checkouts' AS table
-            FROM
-                CHECKOUTS C
+            FROM fact_checkouts_read C
             WHERE
                 C.start_time >= CURRENT_DATE - INTERVAL '%(interval_in_days)s days'
             """

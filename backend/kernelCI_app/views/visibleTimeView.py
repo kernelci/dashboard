@@ -71,7 +71,7 @@ def _tree_pair_in_checkouts(pair: tuple[str, str]) -> bool:
             cursor.execute(
                 """
                 SELECT EXISTS (
-                    SELECT 1 FROM checkouts
+                    SELECT 1 FROM checkout_trees
                     WHERE tree_name = %s AND git_repository_branch = %s
                 )
                 """,

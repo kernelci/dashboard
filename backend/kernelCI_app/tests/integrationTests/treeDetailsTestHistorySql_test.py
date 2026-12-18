@@ -22,6 +22,7 @@ from kernelCI_app.helpers.treeDetails import (
     decide_if_is_test_filtered_out,
     get_current_row_data,
 )
+from kernelCI_app.management.commands.sync_fact_checkouts import seed_fact_checkouts
 from kernelCI_app.models import Builds, Checkouts, Incidents, Issues, Labs
 from kernelCI_app.models import Tests as Results
 from kernelCI_app.queries.tree import get_tree_data
@@ -108,7 +109,7 @@ def canonical(response):
 @pytest.fixture
 def dataset(data_type):
     cache.clear()
-    checkout = Checkouts.objects.create(
+    checkout = Checkouts(
         id="checkout",
         origin="maestro",
         tree_name="fixture",
@@ -118,6 +119,7 @@ def dataset(data_type):
         git_commit_tags=["v-test"],
         field_timestamp=timezone.now(),
     )
+    seed_fact_checkouts([checkout])
     build = Builds.objects.create(
         id="build",
         origin="maestro",
@@ -393,8 +395,8 @@ def test_missing_checkout_and_empty_history(
     data_type, checkouts, with_build, django_assert_num_queries
 ):
     cache.clear()
-    for i in range(checkouts):
-        checkout = Checkouts.objects.create(
+    made = [
+        Checkouts(
             id=f"empty-{i}",
             origin="maestro",
             tree_name="fixture",
@@ -402,8 +404,11 @@ def test_missing_checkout_and_empty_history(
             git_commit_hash="abc",
             field_timestamp=timezone.now(),
         )
+        for i in range(checkouts)
+    ]
+    seed_fact_checkouts(made)
     if with_build:
-        Builds.objects.create(id="no-tests", checkout=checkout, origin="maestro")
+        Builds.objects.create(id="no-tests", checkout=made[-1], origin="maestro")
     filters = FilterParams(RequestFactory().get("/"))
     expected = legacy_response(filters, data_type, **IDENTITY)
     assert (

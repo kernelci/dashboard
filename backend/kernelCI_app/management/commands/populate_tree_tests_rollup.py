@@ -20,6 +20,7 @@ from kernelCI_app.management.commands.helpers.process_pending_helpers import (
 from kernelCI_app.models import (
     Builds,
     Checkouts,
+    FactCheckouts,
     PendingTest,
     ProcessedListingItems,
     Tests,
@@ -132,21 +133,32 @@ class Command(BaseCommand):
     def _iter_checkouts(
         self, *, checkout_id: str | None, since_days: int | None, limit: int | None
     ):
-        """Iterate over checkouts matching the filter criteria."""
-        checkouts_qs = Checkouts.objects.order_by("-start_time", "-id")
-
+        """Iterate fact checkouts matching the filter criteria."""
+        facts = FactCheckouts.objects.select_related("tree", "commit").order_by(
+            "-start_time", "-kci_id"
+        )
         if since_days is not None:
-            cutoff = timezone.now() - timedelta(days=since_days)
-            checkouts_qs = checkouts_qs.filter(start_time__gte=cutoff)
-
+            facts = facts.filter(
+                start_time__gte=timezone.now() - timedelta(days=since_days)
+            )
         if checkout_id:
-            checkouts_qs = checkouts_qs.filter(id=checkout_id)
-            if not checkouts_qs.exists():
+            facts = facts.filter(kci_id=checkout_id)
+            if not facts.exists():
                 raise CommandError(f"Checkout with id={checkout_id} not found")
-
-        checkouts_qs = checkouts_qs[:limit]
-
-        return checkouts_qs.iterator(chunk_size=100)
+        for fact in facts[:limit].iterator(chunk_size=100):
+            tree = fact.tree
+            commit = fact.commit
+            yield Checkouts(
+                id=fact.kci_id,
+                origin=tree and tree.origin,
+                tree_name=tree and tree.tree_name,
+                git_repository_url=tree and tree.git_repository_url,
+                git_repository_branch=tree and tree.git_repository_branch,
+                git_commit_hash=commit and commit.git_commit_hash,
+                git_commit_name=fact.git_commit_name,
+                git_commit_tags=fact.git_commit_tags,
+                start_time=fact.start_time,
+            )
 
     def _process_checkout(
         self, checkout: Checkouts, *, batch_size: int, dry_run: bool
@@ -154,11 +166,9 @@ class Command(BaseCommand):
         """Process a single checkout and return result metadata."""
         checkout_start = time.time()
 
-        builds = (
-            Builds.objects.filter(checkout_id=checkout.id)
-            .select_related("checkout")
-            .in_bulk(field_name="id")
-        )
+        builds = Builds.objects.filter(checkout_id=checkout.id).in_bulk(field_name="id")
+        for build in builds.values():
+            build.checkout = checkout
 
         if not builds:
             return {"status": "empty", "buckets": 0, "rows": 0}
@@ -168,7 +178,7 @@ class Command(BaseCommand):
         total_tests = 0
 
         tests_qs = Tests.objects.filter(build_id__in=builds.keys()).select_related(
-            "build__checkout", "lab"
+            "lab"
         )
 
         for test_chunk in _chunks(tests_qs.iterator(chunk_size=batch_size), batch_size):

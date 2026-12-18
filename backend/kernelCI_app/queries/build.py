@@ -32,7 +32,7 @@ def get_build_details(build_id: str) -> Optional[list[dict]]:
 
     query = Query().from_table(Builds, build_fields)
     query.join(
-        "checkouts",
+        "fact_checkouts_read",
         join_type="LEFT JOIN",
         fields=[
             "tree_name",
@@ -43,7 +43,7 @@ def get_build_details(build_id: str) -> Optional[list[dict]]:
             "git_commit_tags",
             "origin",
         ],
-        condition="checkouts.id = builds.checkout_id",
+        condition="fact_checkouts_read.id = builds.checkout_id",
     )
     query.where(**{"builds.id__eq": build_id})
 

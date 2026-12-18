@@ -76,7 +76,7 @@ def kcidb_new_issues(*, include_other_tests: bool = False):
                ROW_NUMBER() OVER (PARTITION BY inc.issue_id ORDER BY inc._timestamp ASC) as incident_rn
            FROM incidents inc
            JOIN builds b ON inc.build_id = b.id
-           JOIN checkouts c ON b.checkout_id = c.id
+           JOIN fact_checkouts_read c ON b.checkout_id = c.id
            WHERE inc._timestamp >= NOW() - INTERVAL %(interval)s
 
            UNION
@@ -149,7 +149,7 @@ __BUILD_UNION__
            FROM incidents inc
            JOIN tests t ON inc.test_id = t.id
            JOIN builds b ON t.build_id = b.id
-           JOIN checkouts c ON b.checkout_id = c.id
+           JOIN fact_checkouts_read c ON b.checkout_id = c.id
            WHERE inc._timestamp >= NOW() - INTERVAL %(interval)s
             __PATH_PREDICATE__
        )
@@ -228,7 +228,7 @@ def kcidb_issue_details(issue_id):
                ROW_NUMBER() OVER (PARTITION BY inc.issue_id ORDER BY inc._timestamp ASC) as incident_rn
            FROM incidents inc
            JOIN builds b ON inc.build_id = b.id
-           JOIN checkouts c ON b.checkout_id = c.id
+           JOIN fact_checkouts_read c ON b.checkout_id = c.id
            WHERE inc.issue_id = %(issue_id)s
 
            UNION
@@ -248,7 +248,7 @@ def kcidb_issue_details(issue_id):
            FROM incidents inc
            JOIN tests t ON inc.test_id = t.id
            JOIN builds b ON t.build_id = b.id
-           JOIN checkouts c ON b.checkout_id = c.id
+           JOIN fact_checkouts_read c ON b.checkout_id = c.id
            WHERE inc.issue_id = %(issue_id)s
        )
 
@@ -371,14 +371,14 @@ def kcidb_last_test_without_issue(issue, incident):
         SELECT DISTINCT c.git_commit_hash
         FROM tests t
         JOIN builds b ON t.build_id = b.id
-        JOIN checkouts c ON b.checkout_id = c.id
+        JOIN fact_checkouts_read c ON b.checkout_id = c.id
         JOIN incidents inc ON inc.test_id = t.id
         WHERE inc.issue_id = %(issue_id)s
      )
     SELECT t.id, t.start_time, c.git_commit_hash
         FROM tests t
         JOIN builds b ON t.build_id = b.id
-        JOIN checkouts c ON b.checkout_id = c.id
+        JOIN fact_checkouts_read c ON b.checkout_id = c.id
         WHERE c.git_repository_url = %(giturl)s
         AND c.git_repository_branch = %(branch)s
         AND t.environment_misc->>'platform' = %(platform)s
@@ -416,13 +416,13 @@ def kcidb_last_build_without_issue(issue, incident):
     WITH builds_with_issue AS (
         SELECT DISTINCT c.git_commit_hash
         FROM builds b
-        JOIN checkouts c ON b.checkout_id = c.id
+        JOIN fact_checkouts_read c ON b.checkout_id = c.id
         JOIN incidents inc ON inc.build_id = b.id
         WHERE inc.issue_id = %(issue_id)s
      )
     SELECT b.id, b.start_time, c.git_commit_hash
         FROM builds b
-        JOIN checkouts c ON b.checkout_id = c.id
+        JOIN fact_checkouts_read c ON b.checkout_id = c.id
         WHERE c.git_repository_url = %(giturl)s
         AND c.git_repository_branch = %(branch)s
         AND b.config_name = %(config_name)s
@@ -484,8 +484,7 @@ def get_checkout_summary_data(
                             ORDER BY
                                 C.START_TIME DESC
                         ) AS TIME_ORDER
-                    FROM
-                        CHECKOUTS C
+                    FROM fact_checkouts_read C
                     JOIN (
                         VALUES
                             {",".join(["(%s, %s, %s)"] * len(tuple_params))}
@@ -613,7 +612,7 @@ def kcidb_tests_results(
                     c.git_commit_hash
                 FROM tests t
                     JOIN builds b ON t.build_id = b.id
-                    JOIN checkouts c ON b.checkout_id = c.id
+                    JOIN fact_checkouts_read c ON b.checkout_id = c.id
                 WHERE t.origin = %(origin)s
                     AND c.git_repository_url = %(giturl)s
                     AND c.git_repository_branch = %(branch)s
@@ -622,8 +621,7 @@ def kcidb_tests_results(
                     AND C.start_time <= (
                         SELECT
                             MAX(start_time)
-                        FROM
-                            checkouts
+                        FROM fact_checkouts_read checkouts
                         WHERE
                             git_commit_hash = %(hash)s
                     )
@@ -880,7 +878,7 @@ def get_metrics_data(
         SELECT
             COUNT(DISTINCT tree_name) AS n_trees,
             COUNT(*) AS n_checkouts
-        FROM checkouts
+        FROM fact_checkouts_read checkouts
         WHERE _timestamp >= %(start_date)s::timestamptz
             AND _timestamp < %(end_date)s::timestamptz
     ) c;

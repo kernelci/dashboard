@@ -98,7 +98,13 @@ def persistence(tmp_path, monkeypatch):
     monkeypatch.setattr(ingester, "build_instances_from_submission", instances)
     monkeypatch.setattr(ingester.transaction, "atomic", state.atomic)
     monkeypatch.setattr(ingester, "assign_lab_ids", lambda *args: None)
+    monkeypatch.setattr(ingester, "write_checkout_dimensions", lambda buffer: None)
     monkeypatch.setattr(ingester, "consume_buffer", state.consume)
+    monkeypatch.setattr(
+        ingester,
+        "write_ingested_checkouts",
+        lambda buffer: state.consume(buffer, "checkouts"),
+    )
     monkeypatch.setattr(ingester, "aggregate_checkouts_and_pendings", state.aggregate)
     monkeypatch.setattr(ingester.os, "rename", state.archive)
     monkeypatch.setattr(ingester, "INGEST_BATCH_SIZE", 2)

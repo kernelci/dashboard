@@ -11,6 +11,7 @@ from kernelCI_app.helpers.labFilter import (
     lab_filter_sql,
 )
 from kernelCI_app.helpers.labFilter import test_side_lab_sql as side_lab_sql
+from kernelCI_app.management.commands.sync_fact_checkouts import seed_fact_checkouts
 from kernelCI_app.models import Builds, Checkouts, Labs, Tests
 from kernelCI_app.queries.hardware import query_records
 from kernelCI_app.typeModels.hardwareDetails import Tree
@@ -30,7 +31,7 @@ def _ids(sql: str, params: dict, *, frm: str, column: str) -> set[str]:
 
 @pytest.fixture
 def rows():
-    checkout = Checkouts.objects.create(id="checkout", origin="maestro")
+    checkout = Checkouts(id="checkout", origin="maestro")
     lava = Labs.objects.create(name="lava")
     broonie = Labs.objects.create(name="broonie")
     capital = Labs.objects.create(name="Lava")
@@ -223,20 +224,26 @@ def test_query_records_full_page_ignores_labs(rows):
     tree = Tree(
         index="0",
         origin="maestro",
-        tree_name="",
-        git_repository_branch="",
-        git_repository_url="",
+        tree_name="lab-filter",
+        git_repository_branch="master",
+        git_repository_url="https://example.invalid/linux.git",
         head_git_commit_name=None,
         head_git_commit_hash="abc",
         head_git_commit_tag=None,
         selected_commit_status=None,
         is_selected=True,
     )
-    Checkouts.objects.filter(id="checkout").update(
-        tree_name="",
-        git_repository_branch="",
-        git_repository_url="",
-        git_commit_hash="abc",
+    seed_fact_checkouts(
+        [
+            Checkouts(
+                id="checkout",
+                origin="maestro",
+                tree_name="lab-filter",
+                git_repository_branch="master",
+                git_repository_url="https://example.invalid/linux.git",
+                git_commit_hash="abc",
+            )
+        ]
     )
 
     def found(**labs):

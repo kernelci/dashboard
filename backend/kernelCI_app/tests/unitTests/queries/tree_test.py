@@ -4,10 +4,7 @@ from kernelCI_app.queries.tree import (
     get_latest_tree,
     get_tree_details_data,
 )
-from kernelCI_app.tests.unitTests.queries.conftest import (
-    setup_mock_cursor,
-    setup_mock_queryset,
-)
+from kernelCI_app.tests.unitTests.queries.conftest import setup_mock_cursor
 
 
 class TestGetTreeDetailsData:
@@ -27,22 +24,15 @@ class TestGetTreeDetailsData:
 
     @patch("kernelCI_app.queries.tree.get_query_cache")
     @patch("kernelCI_app.queries.tree.set_query_cache")
-    @patch("kernelCI_app.queries.tree.create_checkouts_where_clauses")
     @patch("kernelCI_app.queries.tree.connection")
     def test_get_tree_details_data_from_database(
         self,
         mock_connection,
-        mock_create_clauses,
         mock_set_cache,
         mock_get_cache,
     ):
         expected_data = [("row1", "row2")]
         mock_get_cache.return_value = None
-        mock_create_clauses.return_value = {
-            "git_branch_clause": "git_repository_branch = %(git_branch_param)s",
-            "tree_name_clause": "",
-            "git_url_clause": "git_repository_url = %(git_url_param)s",
-        }
         mock_cursor = setup_mock_cursor(mock_connection)
         mock_cursor.fetchall.return_value = expected_data
 
@@ -54,14 +44,25 @@ class TestGetTreeDetailsData:
         )
 
         assert result == expected_data
+        sql = mock_cursor.execute.call_args[0][0]
+        assert sql.count("fact_checkouts_read") == 1
+        assert "UNION ALL" in sql
+        assert "FROM checkouts" not in sql
+        assert "checkouts.tree_id IN (SELECT id FROM checkout_trees WHERE" in sql
+        assert (
+            "git_repository_url IS NOT DISTINCT FROM NULLIF(%(git_url_param)s, '')"
+            in sql
+        )
+        assert "tree_name IS NOT DISTINCT FROM" not in sql
         mock_set_cache.assert_called_once()
 
 
 class TestGetLatestTree:
-    @patch("kernelCI_app.queries.tree.Checkouts")
-    def test_get_latest_tree_success(self, mock_checkouts_model):
+    @patch("kernelCI_app.queries.tree.dict_fetchall")
+    @patch("kernelCI_app.queries.tree.connection")
+    def test_get_latest_tree_success(self, mock_connection, mock_fetch):
         expected_result = {"git_commit_hash": "abc123", "tree_name": "mainline"}
-        setup_mock_queryset(mock_checkouts_model, expected_result)
+        mock_fetch.return_value = [expected_result]
 
         result = get_latest_tree(
             tree_name="mainline",
@@ -71,11 +72,16 @@ class TestGetLatestTree:
         )
 
         assert result == expected_result
+        sql = mock_connection.cursor.return_value.__enter__.return_value.execute.call_args[
+            0
+        ][0]
+        assert "fact_checkouts" in sql
+        assert "checkout_trees" in sql
+        assert "UNION ALL" in sql
 
-    @patch("kernelCI_app.queries.tree.Checkouts")
-    def test_get_latest_tree_not_found(self, mock_checkouts_model):
-        setup_mock_queryset(mock_checkouts_model, None)
-
+    @patch("kernelCI_app.queries.tree.dict_fetchall", return_value=[])
+    @patch("kernelCI_app.queries.tree.connection")
+    def test_get_latest_tree_not_found(self, mock_connection, mock_fetch):
         result = get_latest_tree(
             tree_name="nonexistent_tree",
             git_branch="master",
@@ -84,11 +90,17 @@ class TestGetLatestTree:
         )
 
         assert result is None
+        sql = mock_connection.cursor.return_value.__enter__.return_value.execute.call_args[
+            0
+        ][0]
+        assert "UNION ALL" not in sql
+        mock_fetch.assert_called_once()
 
-    @patch("kernelCI_app.queries.tree.Checkouts")
-    def test_get_latest_tree_not_found_with_commit_hash(self, mock_checkouts_model):
-        setup_mock_queryset(mock_checkouts_model, None)
-
+    @patch("kernelCI_app.queries.tree.dict_fetchall", return_value=[])
+    @patch("kernelCI_app.queries.tree.connection")
+    def test_get_latest_tree_not_found_with_commit_hash(
+        self, mock_connection, mock_fetch
+    ):
         result = get_latest_tree(
             tree_name="nonexistent_tree",
             git_branch="master",
@@ -97,3 +109,8 @@ class TestGetLatestTree:
         )
 
         assert result is None
+        sql = mock_connection.cursor.return_value.__enter__.return_value.execute.call_args[
+            0
+        ][0]
+        assert "UNION ALL" in sql
+        mock_fetch.assert_called_once()

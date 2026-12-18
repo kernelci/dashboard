@@ -3,6 +3,7 @@
 import pytest
 from django.core.management import call_command
 
+from kernelCI_app.management.commands.sync_fact_checkouts import seed_fact_checkouts
 from kernelCI_app.models import Labs, ProcessedListingItems, TreeTestsRollup
 from kernelCI_app.tests.factories import (
     BuildFactory,
@@ -34,7 +35,7 @@ def tally(**counts: int) -> dict[str, int]:
 @pytest.mark.django_db
 def test_rollup_counts_one_checkout_from_raw_tests():
     lab = Labs.objects.create(name="lab-a")
-    checkout = CheckoutFactory(
+    checkout = CheckoutFactory.build(
         id="rollup_checkout",
         origin="maestro",
         tree_name="mainline",
@@ -42,7 +43,8 @@ def test_rollup_counts_one_checkout_from_raw_tests():
         git_repository_url="https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git",
         git_commit_hash="abc123def456",
     )
-    other = CheckoutFactory(id="rollup_other_checkout")
+    other = CheckoutFactory.build(id="rollup_other_checkout")
+    seed_fact_checkouts([checkout, other])
     build = BuildFactory(
         checkout=checkout,
         architecture="arm64",

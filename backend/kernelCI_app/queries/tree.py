@@ -1,7 +1,6 @@
 from typing import TYPE_CHECKING, Literal, Optional
 
 from django.db import connection
-from django.db.models import Q
 
 from kernelCI_app.cache import get_query_cache, set_query_cache
 from kernelCI_app.constants.general import UNKNOWN_STRING
@@ -13,15 +12,37 @@ from kernelCI_app.helpers.treeCompare import (
     build_build_compare_filter_clauses,
 )
 from kernelCI_app.helpers.treeDetails import create_checkouts_where_clauses
-from kernelCI_app.models import Checkouts
 from kernelCI_app.queries.duration import (
     get_boot_test_duration_clause,
     get_build_duration_clause,
+)
+from kernelCI_app.queries.fact_checkouts_read import (
+    FACT_CHECKOUTS_READ,
+    RELEVANT_COMMIT_HASH_SQL,
+    fact_tree_predicate,
+    matched_kci_ids_sql,
 )
 from kernelCI_app.typeModels.treeDetails import TreeNotFoundResponse
 
 if TYPE_CHECKING:
     from kernelCI_app.helpers.filters import FilterParams
+
+
+def incident_lookup_join(*, test_id: str, build_id: str, alias: str) -> str:
+    """Incidents attached to this test or to its build.
+
+    A row has a test id or a build id, not both. Each arm is an index lookup.
+    The second arm skips a row the first arm returned, so both ids set still
+    yields one row.
+    """
+    return f"""LEFT JOIN LATERAL (
+            SELECT * FROM incidents
+            WHERE test_id = {test_id}
+            UNION ALL
+            SELECT * FROM incidents
+            WHERE build_id = {build_id}
+              AND ({test_id} IS NULL OR test_id IS DISTINCT FROM {test_id})
+        ) {alias} ON true"""
 
 
 def get_tree_not_found(
@@ -37,22 +58,70 @@ def get_tree_not_found(
     Call only after the normal lookup fails, so successful requests do no extra work.
     Result filters deliberately do not participate in existence checks.
     """
-    tree = Checkouts.objects.filter(origin=origin)
-    if tree_name:
-        tree = tree.filter(tree_name=tree_name)
-    if not (tree_name and git_branch):
-        tree = tree.filter(git_repository_url=git_url or None)
-    branch = tree.filter(git_repository_branch=git_branch or None)
-    checkout = branch
-    if commit_hash is not None:
-        checkout = checkout.filter(
-            Q(git_commit_hash=commit_hash) | Q(git_commit_tags__contains=[commit_hash])
+    tree_predicate = fact_tree_predicate(
+        alias="c",
+        tree_name=tree_name,
+        git_branch=git_branch,
+        include_branch=False,
+    )
+    branch_predicate = fact_tree_predicate(
+        alias="c",
+        tree_name=tree_name,
+        git_branch=git_branch,
+    )
+    hash_predicate = fact_tree_predicate(
+        alias="f",
+        tree_name=tree_name,
+        git_branch=git_branch,
+    )
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"""
+            SELECT
+                EXISTS (
+                    SELECT 1 FROM {FACT_CHECKOUTS_READ} c
+                    WHERE {tree_predicate}
+                ),
+                EXISTS (
+                    SELECT 1 FROM {FACT_CHECKOUTS_READ} c
+                    WHERE {branch_predicate}
+                ),
+                (
+                    %(commit_hash)s::text IS NULL
+                    AND EXISTS (
+                        SELECT 1 FROM {FACT_CHECKOUTS_READ} c
+                        WHERE {branch_predicate}
+                    )
+                    OR EXISTS (
+                        SELECT 1
+                        FROM fact_checkouts f
+                        JOIN commits ON commits.id = f.commit_id
+                        WHERE commits.git_commit_hash = %(commit_hash)s
+                          AND {hash_predicate}
+                    )
+                    OR EXISTS (
+                        SELECT 1
+                        FROM fact_checkouts f
+                        WHERE %(commit_hash)s::text IS NOT NULL
+                          AND f.git_commit_tags @> ARRAY[%(commit_hash)s]::text[]
+                          AND {hash_predicate}
+                    )
+                )
+            """,
+            {
+                "origin_param": origin,
+                "tree_name": tree_name,
+                "git_url_param": git_url,
+                "git_branch_param": git_branch,
+                "commit_hash": commit_hash,
+            },
         )
-    if checkout.exists():
+        has_tree, has_branch, has_checkout = cursor.fetchone()
+    if has_checkout:
         return None
-    if not tree.exists():
+    if not has_tree:
         return TreeNotFoundResponse(error=ClientStrings.TREE_NOT_FOUND, resource="tree")
-    if not branch.exists():
+    if not has_branch:
         return TreeNotFoundResponse(
             error=ClientStrings.TREE_BRANCH_NOT_FOUND, resource="branch"
         )
@@ -147,8 +216,7 @@ def get_tree_listing_query(with_clause, join_clause, where_clause):
                 MAX(checkouts.start_time) AS start_time,
                 {count_clauses}
                 checkouts.origin
-            FROM
-                checkouts
+            FROM fact_checkouts_read checkouts
                 LEFT JOIN builds ON builds.checkout_id = checkouts.id
                 LEFT JOIN tests ON tests.build_id = builds.id
                 {join_clause}
@@ -224,7 +292,7 @@ def get_tree_details_data(
     commit_hash: Optional[str],
     tree_name: Optional[str] = None,
 ) -> Optional[list[tuple]]:
-    cache_key = "treeDetailsV2"
+    cache_key = "treeDetailsV3"
 
     params = {
         "commit_hash": commit_hash,
@@ -236,31 +304,15 @@ def get_tree_details_data(
 
     rows = get_query_cache(cache_key, params)
     if rows is None:
-        checkout_clauses = create_checkouts_where_clauses(
-            git_url=git_url_param,
-            git_branch=git_branch_param,
+        tree_id_clause = fact_tree_predicate(
+            alias="checkouts",
             tree_name=tree_name,
+            git_branch=git_branch_param,
         )
-
-        git_branch_clause = checkout_clauses.get("git_branch_clause")
-        tree_name_clause = checkout_clauses.get("tree_name_clause")
-        git_url_clause = checkout_clauses.get("git_url_clause")
-        tree_name_full_clause = "AND " + tree_name_clause if tree_name_clause else ""
-        git_url_full_clause = "AND " + git_url_clause if git_url_clause else ""
 
         query = f"""
         WITH RELEVANT_HASH AS (
-            SELECT
-                c.git_commit_hash
-            FROM
-                checkouts c
-            WHERE
-                c.git_commit_hash = %(commit_hash)s
-                -- Use @> instead of ANY. ANY scans checkouts__timestamp. SQL is an annoying language.
-                OR c.git_commit_tags @> ARRAY[%(commit_hash)s]::text[]
-            ORDER BY
-                c._timestamp DESC
-            LIMIT 1
+            {RELEVANT_COMMIT_HASH_SQL}
         )
         SELECT
                 tests.id AS tests_id,
@@ -316,15 +368,12 @@ def get_tree_details_data(
                             checkouts.git_commit_tags,
                             checkouts.origin as checkouts_origin
                         FROM
-                            checkouts
+                            fact_checkouts_read checkouts
                         WHERE
                             checkouts.git_commit_hash = (
                                 SELECT git_commit_hash FROM RELEVANT_HASH
                             )
-                            {git_url_full_clause}
-                            {tree_name_full_clause}
-                            AND {git_branch_clause}
-                            AND checkouts.origin = %(origin_param)s
+                            AND {tree_id_clause}
                     ) AS tree_head
                 LEFT JOIN builds
                     ON tree_head.checkout_id = builds.checkout_id
@@ -335,9 +384,13 @@ def get_tree_details_data(
             ON builds_filter.builds_id = tests.build_id
         LEFT JOIN labs AS test_labs
             ON tests.lab_id = test_labs.id
-        LEFT JOIN incidents
-            ON tests.id = incidents.test_id OR
-               builds_filter.builds_id = incidents.build_id
+        {
+            incident_lookup_join(
+                test_id="tests.id",
+                build_id="builds_filter.builds_id",
+                alias="incidents",
+            )
+        }
         LEFT JOIN issues
             ON incidents.issue_id = issues.id
             AND incidents.issue_version = issues.version
@@ -368,7 +421,7 @@ def get_tree_details_rollup(
     test results by various dimensions (path_group, config, arch, compiler,
     hardware, platform, lab, origin, and issue).
     """
-    cache_key = "treeDetailsRollupV2"
+    cache_key = "treeDetailsRollupV3"
 
     params = {
         "commit_hash": commit_hash,
@@ -380,17 +433,13 @@ def get_tree_details_rollup(
 
     rows = get_query_cache(cache_key, params)
     if rows is None:
-        checkout_clauses = create_checkouts_where_clauses(
-            git_url=git_url_param,
-            git_branch=git_branch_param,
-            tree_name=tree_name,
+        matched_ids = matched_kci_ids_sql(
+            fact_tree_predicate(
+                alias="f",
+                tree_name=tree_name,
+                git_branch=git_branch_param,
+            )
         )
-
-        git_branch_clause = checkout_clauses.get("git_branch_clause")
-        tree_name_clause = checkout_clauses.get("tree_name_clause")
-        git_url_clause = checkout_clauses.get("git_url_clause")
-        tree_name_full_clause = "AND " + tree_name_clause if tree_name_clause else ""
-        git_url_full_clause = "AND " + git_url_clause if git_url_clause else ""
 
         query = f"""
         WITH RELEVANT_CHECKOUTS AS (
@@ -401,15 +450,9 @@ def get_tree_details_rollup(
                 c.git_repository_url,
                 c.origin
             FROM
-                checkouts c
+                {FACT_CHECKOUTS_READ} c
             WHERE
-                (c.git_commit_hash = %(commit_hash)s
-                -- Use @> instead of ANY. ANY scans checkouts__timestamp. SQL is an annoying language.
-                OR c.git_commit_tags @> ARRAY[%(commit_hash)s]::text[])
-                {git_url_full_clause}
-                {tree_name_full_clause}
-                AND {git_branch_clause}
-                AND c.origin = %(origin_param)s
+                {matched_ids}
             ORDER BY
                 c._timestamp DESC
             LIMIT 1
@@ -480,7 +523,7 @@ def get_tree_data(
     tree_name: Optional[str] = None,
 ) -> Optional[list[tuple]]:
     """Fetch build, boot, or test rows for a given tree commit."""
-    cache_key = f"treeDetails{data_type.capitalize()}"
+    cache_key = f"treeDetails{data_type.capitalize()}Fact"
 
     params = {
         "commit_hash": commit_hash,
@@ -492,17 +535,11 @@ def get_tree_data(
 
     rows = get_query_cache(cache_key, params)
     if rows is None:
-        checkout_clauses = create_checkouts_where_clauses(
-            git_url=git_url_param,
-            git_branch=git_branch_param,
+        tree_id_clause = fact_tree_predicate(
+            alias="checkouts",
             tree_name=tree_name,
+            git_branch=git_branch_param,
         )
-
-        git_branch_clause = checkout_clauses.get("git_branch_clause")
-        tree_name_clause = checkout_clauses.get("tree_name_clause")
-        git_url_clause = checkout_clauses.get("git_url_clause")
-        tree_name_full_clause = "AND " + tree_name_clause if tree_name_clause else ""
-        git_url_full_clause = "AND " + git_url_clause if git_url_clause else ""
 
         is_boots = data_type == "boots"
         is_tests = data_type == "tests"
@@ -569,17 +606,7 @@ def get_tree_data(
 
         query = f"""
         WITH RELEVANT_HASH AS (
-            SELECT
-                c.git_commit_hash
-            FROM
-                checkouts c
-            WHERE
-                c.git_commit_hash = %(commit_hash)s
-                -- Use @> instead of ANY. ANY scans checkouts__timestamp. SQL is an annoying language.
-                OR c.git_commit_tags @> ARRAY[%(commit_hash)s]::text[]
-            ORDER BY
-                c._timestamp DESC
-            LIMIT 1
+            {RELEVANT_COMMIT_HASH_SQL}
         )
         SELECT
             {tests_select}
@@ -620,15 +647,12 @@ def get_tree_data(
                             checkouts.git_commit_tags AS checkout_git_commit_tags,
                             checkouts.origin AS checkouts_origin
                         FROM
-                            checkouts
+                            {FACT_CHECKOUTS_READ} checkouts
                         WHERE
                             checkouts.git_commit_hash = (
                                 SELECT git_commit_hash FROM RELEVANT_HASH
                             )
-                            {git_url_full_clause}
-                            {tree_name_full_clause}
-                            AND {git_branch_clause}
-                            AND checkouts.origin = %(origin_param)s
+                            AND {tree_id_clause}
                     ) AS tree_head
                 LEFT JOIN builds
                     ON tree_head.checkout_id = builds.checkout_id
@@ -664,7 +688,7 @@ def get_tree_details_builds(
     """
     Fetch builds for a given tree commit.
     """
-    cache_key = "treeDetailsBuildsDataV2"
+    cache_key = "treeDetailsBuildsDataV3"
 
     params = {
         "commit_hash": commit_hash,
@@ -676,17 +700,13 @@ def get_tree_details_builds(
 
     rows = get_query_cache(cache_key, params)
     if rows is None:
-        checkout_clauses = create_checkouts_where_clauses(
-            git_url=git_url_param,
-            git_branch=git_branch_param,
-            tree_name=tree_name,
+        matched_ids = matched_kci_ids_sql(
+            fact_tree_predicate(
+                alias="f",
+                tree_name=tree_name,
+                git_branch=git_branch_param,
+            )
         )
-
-        git_branch_clause = checkout_clauses.get("git_branch_clause")
-        tree_name_clause = checkout_clauses.get("tree_name_clause")
-        git_url_clause = checkout_clauses.get("git_url_clause")
-        tree_name_full_clause = "AND " + tree_name_clause if tree_name_clause else ""
-        git_url_full_clause = "AND " + git_url_clause if git_url_clause else ""
 
         query = f"""
         WITH RELEVANT_CHECKOUTS AS (
@@ -697,15 +717,9 @@ def get_tree_details_builds(
                 c.git_commit_tags,
                 c.origin
             FROM
-                checkouts c
+                {FACT_CHECKOUTS_READ} c
             WHERE
-                (c.git_commit_hash = %(commit_hash)s
-                -- Use @> instead of ANY. ANY scans checkouts__timestamp. SQL is an annoying language.
-                OR c.git_commit_tags @> ARRAY[%(commit_hash)s]::text[])
-                {git_url_full_clause}
-                {tree_name_full_clause}
-                AND {git_branch_clause}
-                AND c.origin = %(origin_param)s
+                {matched_ids}
             ORDER BY
                 c._timestamp DESC
         )
@@ -827,35 +841,42 @@ def get_tree_commits(
         return rows
 
     if origin:
-        origin_clause = "\nAND origin = %(origin)s"
+        origin_clause = "\nAND t.origin = %(origin)s"
     else:
-        origin_clause = "\nAND origin IS NULL"
+        origin_clause = "\nAND t.origin IS NULL"
 
     url_clause = ""
     if git_url:
-        url_clause = "\nAND git_repository_url = %(git_repository_url)s"
+        url_clause = "\nAND t.git_repository_url = %(git_repository_url)s"
 
+    # Group fact rows by commit_id before joining commits. The view joins
+    # commits once per checkout, then sorts that whole set to group by hash.
     query = f"""
         SELECT
-            git_commit_hash,
-            MAX(start_time) AS start_time_end,
-            MAX(git_commit_name) AS git_commit_name,
-            COALESCE(
-                ARRAY_AGG(DISTINCT tag) FILTER (WHERE tag IS NOT NULL),
-                ARRAY[]::text[]
-            ) AS git_commit_tags
-        FROM
-            checkouts
-            LEFT JOIN LATERAL unnest(git_commit_tags) AS tag ON true
-        WHERE
-            tree_name = %(tree_name)s
-            AND git_repository_branch = %(git_branch)s
-            {url_clause}
-            {origin_clause}
-        GROUP BY
-            git_commit_hash
+            commits.git_commit_hash,
+            grouped.start_time_end,
+            grouped.git_commit_name,
+            COALESCE(grouped.git_commit_tags, ARRAY[]::text[]) AS git_commit_tags
+        FROM (
+            SELECT
+                f.commit_id,
+                MAX(f.start_time) AS start_time_end,
+                MAX(f.git_commit_name) AS git_commit_name,
+                array_agg(DISTINCT tag) FILTER (WHERE tag IS NOT NULL) AS git_commit_tags
+            FROM fact_checkouts f
+            JOIN checkout_trees t ON t.id = f.tree_id
+            LEFT JOIN LATERAL unnest(f.git_commit_tags) AS tag ON true
+            WHERE
+                t.tree_name = %(tree_name)s
+                AND t.git_repository_branch = %(git_branch)s
+                {url_clause}
+                {origin_clause}
+            GROUP BY
+                f.commit_id
+        ) grouped
+        JOIN commits ON commits.id = grouped.commit_id
         ORDER BY
-            start_time_end DESC;
+            grouped.start_time_end DESC;
     """
 
     with connection.cursor() as cursor:
@@ -996,7 +1017,7 @@ def get_tree_commit_history_hashes_aggregated(
             true AS is_build,
             false AS is_boot,
             false AS is_test
-        FROM checkouts c
+        FROM fact_checkouts_read c
         INNER JOIN builds ON c.id = builds.checkout_id
         LEFT JOIN labs bl ON builds.lab_id = bl.id
         LEFT JOIN incidents ic ON builds.id = ic.build_id
@@ -1013,6 +1034,11 @@ def get_tree_commit_history_hashes_aggregated(
             {build_lab_clause}
         GROUP BY
             c.id,
+            c.git_commit_hash,
+            c.git_commit_name,
+            c.git_commit_tags,
+            c.start_time,
+            c.origin,
             builds.status,
             builds.compiler,
             builds.architecture,
@@ -1043,7 +1069,7 @@ def get_tree_commit_history_hashes_aggregated(
             false AS is_build,
             true AS is_test,
             (tests.path like 'boot.%%' or tests.path = 'boot') AS is_boot
-        FROM checkouts c
+        FROM fact_checkouts_read c
         INNER JOIN builds ON c.id = builds.checkout_id
         INNER JOIN tests ON tests.build_id = builds.id {boot_filter}
         LEFT JOIN labs tl ON tests.lab_id = tl.id
@@ -1060,6 +1086,9 @@ def get_tree_commit_history_hashes_aggregated(
             {test_lab_clause}
         GROUP BY
             c.id,
+            c.git_commit_hash,
+            c.git_commit_name,
+            c.git_commit_tags,
             c.start_time,
             c.origin,
             tests.status,
@@ -1155,8 +1184,7 @@ def get_tree_compare_boots_tests_diff(
             SELECT DISTINCT ON (c.git_commit_hash)
                 c.id AS checkout_id,
                 c.git_commit_hash
-            FROM
-                checkouts c
+            FROM fact_checkouts_read c
             WHERE
                 c.git_commit_hash = ANY(%(commit_hashes)s)
                 {tree_name_full_clause}
@@ -1300,6 +1328,13 @@ def get_tree_commit_history(
     selected_checkouts_clause = _create_selected_checkouts_clause(
         git_url=git_url, git_branch=git_branch, tree_name=tree_name
     )
+    head_ids = matched_kci_ids_sql(
+        fact_tree_predicate(
+            alias="f",
+            tree_name=tree_name,
+            git_branch=git_branch,
+        )
+    )
 
     include_builds = "builds" in include_types
     include_boots = "boots" in include_types
@@ -1379,31 +1414,26 @@ def get_tree_commit_history(
     if include_test_data:
         test_join = f"LEFT JOIN tests AS t ON t.build_id = b.id {test_filter}{side_on}"
         test_join += "\n        LEFT JOIN labs AS tl ON t.lab_id = tl.id"
-        incidents_condition = "t.id = ic.test_id OR b.id = ic.build_id"
+        incidents_join = incident_lookup_join(
+            test_id="t.id", build_id="b.id", alias="ic"
+        )
     else:
         test_join = ""
-        incidents_condition = "b.id = ic.build_id"
+        incidents_join = "LEFT JOIN incidents AS ic ON b.id = ic.build_id"
 
     join_clause = f"""LEFT JOIN builds AS b ON c.id = b.checkout_id
         LEFT JOIN labs AS bl ON b.lab_id = bl.id
         {test_join}
-        LEFT JOIN incidents AS ic ON {incidents_condition}
+        {incidents_join}
         LEFT JOIN issues AS i ON ic.issue_id = i.id"""
 
     query = f"""
     WITH HEAD_START_TIME AS (
         SELECT
-            MAX(start_time) AS HEAD_START_TIME
-        FROM
-            checkouts
+            MAX(c.start_time) AS HEAD_START_TIME
+        FROM fact_checkouts_read c
         WHERE
-            (git_commit_hash = %(commit_hash)s
-            -- Use @> instead of ANY. ANY scans checkouts__timestamp. SQL is an annoying language.
-            OR checkouts.git_commit_tags @> ARRAY[%(commit_hash)s]::text[])
-            AND origin = %(origin_param)s
-            AND {git_branch_clause}
-            {git_url_full_clause}
-            {tree_name_full_clause}
+            {head_ids}
     ),
     EARLIEST_COMMITS AS (
         SELECT
@@ -1437,8 +1467,7 @@ def get_tree_commit_history(
                     ORDER BY
                         start_time DESC
                 ) AS time_order
-            FROM
-                checkouts
+            FROM fact_checkouts_read checkouts
             WHERE
                 {git_branch_clause}
                 {git_url_full_clause}
@@ -1466,8 +1495,7 @@ def get_tree_commit_history(
             c.git_commit_name,
             c.git_commit_tags,
             c.start_time
-        FROM
-            checkouts c
+        FROM fact_checkouts_read c
         WHERE
             {selected_checkouts_clause}
             AND c.start_time <= (
@@ -1499,34 +1527,70 @@ def get_latest_tree(
     origin: str,
     git_commit_hash: Optional[str] = None,
 ) -> Optional[dict]:
-    """Retrieves the most recent occurrence of the checkout of a tree with the given params."""
+    """Most recent checkout of one tree, from fact_checkouts and checkout_trees."""
 
-    tree_fields = [
-        "git_commit_hash",
-        "git_commit_name",
-        "git_repository_url",
-        "git_repository_branch",
-        "tree_name",
-        "origin",
-    ]
-
-    query = Checkouts.objects.values(*tree_fields).filter(
-        origin=origin,
-        git_repository_branch=git_branch,
-        tree_name=tree_name,
-    )
-
+    params = {
+        "origin": origin,
+        "tree_name": tree_name,
+        "git_branch": git_branch,
+        "commit_hash": git_commit_hash,
+    }
+    tree_sql = """
+        t.origin = %(origin)s
+        AND t.tree_name = %(tree_name)s
+        AND t.git_repository_branch = %(git_branch)s
+    """
+    columns = """
+        commits.git_commit_hash,
+        f.git_commit_name,
+        t.git_repository_url,
+        t.git_repository_branch,
+        t.tree_name,
+        t.origin
+    """
     if git_commit_hash is not None:
-        query = query.filter(
-            Q(git_commit_hash=git_commit_hash)
-            | Q(git_commit_tags__contains=[git_commit_hash])
-        )
+        query = f"""
+            SELECT
+                git_commit_hash,
+                git_commit_name,
+                git_repository_url,
+                git_repository_branch,
+                tree_name,
+                origin
+            FROM (
+                SELECT {columns}, f.start_time
+                FROM fact_checkouts f
+                JOIN checkout_trees t ON t.id = f.tree_id
+                JOIN commits ON commits.id = f.commit_id
+                WHERE {tree_sql}
+                  AND commits.git_commit_hash = %(commit_hash)s
+                UNION ALL
+                SELECT {columns}, f.start_time
+                FROM fact_checkouts f
+                JOIN checkout_trees t ON t.id = f.tree_id
+                JOIN commits ON commits.id = f.commit_id
+                WHERE {tree_sql}
+                  AND f.git_commit_tags @> ARRAY[%(commit_hash)s]::text[]
+            ) found
+            ORDER BY start_time DESC
+            LIMIT 1
+        """
     else:
-        query = query.filter(git_commit_hash__isnull=False)
+        query = f"""
+            SELECT {columns}
+            FROM fact_checkouts f
+            JOIN checkout_trees t ON t.id = f.tree_id
+            JOIN commits ON commits.id = f.commit_id
+            WHERE {tree_sql}
+              AND commits.git_commit_hash IS NOT NULL
+            ORDER BY f.start_time DESC
+            LIMIT 1
+        """
 
-    query = query.order_by("-start_time").first()
-
-    return query
+    with connection.cursor() as cursor:
+        cursor.execute(query, params)
+        rows = dict_fetchall(cursor)
+    return rows[0] if rows else None
 
 
 def _get_compare_checkout_clauses(
@@ -1582,8 +1646,7 @@ def get_tree_compare_rollup(
                 c.git_repository_branch,
                 c.git_repository_url,
                 c.origin
-            FROM
-                checkouts c
+            FROM fact_checkouts_read c
             WHERE
                 c.git_commit_hash = ANY(%(commit_hashes)s)
                 {tree_name_full_clause}
@@ -1662,8 +1725,7 @@ def get_tree_compare_builds(
                 c.id AS checkout_id,
                 c.git_commit_hash,
                 c.git_repository_url
-            FROM
-                checkouts c
+            FROM fact_checkouts_read c
             WHERE
                 c.git_commit_hash = ANY(%(commit_hashes)s)
                 {tree_name_full_clause}
@@ -1750,8 +1812,7 @@ def get_tree_compare_builds_diff(
             SELECT DISTINCT ON (c.git_commit_hash)
                 c.id AS checkout_id,
                 c.git_commit_hash
-            FROM
-                checkouts c
+            FROM fact_checkouts_read c
             WHERE
                 c.git_commit_hash = ANY(%(commit_hashes)s)
                 {tree_name_full_clause}
@@ -1913,8 +1974,7 @@ def get_tree_compare_builds_change_counts(
             SELECT DISTINCT ON (c.git_commit_hash)
                 c.id AS checkout_id,
                 c.git_commit_hash
-            FROM
-                checkouts c
+            FROM fact_checkouts_read c
             WHERE
                 c.git_commit_hash = ANY(%(commit_hashes)s)
                 {tree_name_full_clause}
@@ -2074,8 +2134,7 @@ def _get_tree_compare_boots_tests_change_counts(
             SELECT DISTINCT ON (c.git_commit_hash)
                 c.id AS checkout_id,
                 c.git_commit_hash
-            FROM
-                checkouts c
+            FROM fact_checkouts_read c
             WHERE
                 c.git_commit_hash = ANY(%(commit_hashes)s)
                 {tree_name_full_clause}

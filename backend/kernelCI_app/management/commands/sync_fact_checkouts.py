@@ -14,6 +14,7 @@ from django.utils.dateparse import parse_datetime
 
 from kernelCI_app.management.commands.generated.insert_queries import INSERT_QUERIES
 from kernelCI_app.models import Checkouts
+from kernelCI_app.queries.fact_checkouts_read import FACT_CHECKOUTS_READ_SQL
 
 _TEXT_LOOKUPS = (
     ("lookup_log_url", "log_url"),
@@ -411,6 +412,19 @@ def write_checkout_dimensions(checkouts: list[Checkouts]) -> None:
         with connection.cursor() as cursor:
             _stage_checkout_batch(cursor, checkouts)
             apply_checkout_dimensions(cursor)
+
+
+def seed_fact_checkouts(checkouts: list[Checkouts]) -> None:
+    """Store checkout examples in the fact tables. Does not insert checkouts.
+
+    Test settings skip migrations, so the read view is created here too.
+    """
+    with connection.cursor() as cursor:
+        cursor.execute(FACT_CHECKOUTS_READ_SQL)
+    if not checkouts:
+        return
+    write_checkout_dimensions(checkouts)
+    write_ingested_checkouts(checkouts)
 
 
 def write_ingested_checkouts(checkouts: list[Checkouts]) -> None:

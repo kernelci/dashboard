@@ -27,7 +27,7 @@ _UPDATE = f"""
         test_pass = t.test_pass,
         test_failed = t.test_failed,
         test_inc = t.test_inc
-    FROM checkouts c
+    FROM fact_checkouts_read c
     CROSS JOIN LATERAL (
         SELECT
             COUNT(*) FILTER (WHERE b.status = 'PASS') AS build_pass,
@@ -37,7 +37,7 @@ _UPDATE = f"""
                   AND b.status IS DISTINCT FROM 'FAIL'
             ) AS build_inc
         FROM builds b
-        JOIN checkouts bc ON bc.id = b.checkout_id
+        JOIN fact_checkouts_read bc ON bc.id = b.checkout_id
         WHERE {_SAME_TREE.format(alias="bc")}
           AND b.id NOT LIKE '{_DUMMY_LIKE}%%'
     ) b
@@ -63,7 +63,7 @@ _UPDATE = f"""
                 t.status
             FROM tests t
             JOIN builds tb ON tb.id = t.build_id
-            JOIN checkouts tc ON tc.id = tb.checkout_id
+            JOIN fact_checkouts_read tc ON tc.id = tb.checkout_id
             WHERE {_SAME_TREE.format(alias="tc")}
         ) tests
     ) t

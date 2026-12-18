@@ -845,6 +845,12 @@ class TestFlushBuffers:
     )
     @patch("kernelCI_app.management.commands.helpers.kcidbng_ingester.out")
     @patch("kernelCI_app.management.commands.helpers.kcidbng_ingester.assign_lab_ids")
+    @patch(
+        "kernelCI_app.management.commands.helpers.kcidbng_ingester.write_checkout_dimensions"
+    )
+    @patch(
+        "kernelCI_app.management.commands.helpers.kcidbng_ingester.write_ingested_checkouts"
+    )
     @patch("kernelCI_app.management.commands.helpers.kcidbng_ingester.consume_buffer")
     @patch("os.rename")
     @patch("django.db.transaction.atomic")
@@ -855,6 +861,8 @@ class TestFlushBuffers:
         mock_atomic,
         mock_rename,
         mock_consume,
+        mock_write_checkouts,
+        mock_write_dimensions,
         mock_assign_lab_ids,
         mock_out,
         mock_aggregate,
@@ -896,12 +904,13 @@ class TestFlushBuffers:
 
         expected_calls = [
             call(issues_buf, "issues"),
-            call(checkouts_buf, "checkouts"),
             call(builds_buf, "builds"),
             call(tests_buf, "tests"),
             call(incidents_buf, "incidents"),
         ]
         mock_consume.assert_has_calls(expected_calls)
+        mock_write_dimensions.assert_called_once_with(checkouts_buf)
+        mock_write_checkouts.assert_called_once_with(checkouts_buf)
 
         # Verify stat_ok update
         # counter_lock enter/exit called
@@ -949,6 +958,9 @@ class TestFlushBuffers:
     @patch("kernelCI_app.management.commands.helpers.kcidbng_ingester.logger")
     @patch("kernelCI_app.management.commands.helpers.kcidbng_ingester.out")
     @patch("kernelCI_app.management.commands.helpers.kcidbng_ingester.assign_lab_ids")
+    @patch(
+        "kernelCI_app.management.commands.helpers.kcidbng_ingester.write_checkout_dimensions"
+    )
     @patch("kernelCI_app.management.commands.helpers.kcidbng_ingester.consume_buffer")
     @patch("os.rename")
     @patch("django.db.transaction.atomic")
@@ -959,6 +971,7 @@ class TestFlushBuffers:
         mock_atomic,
         mock_rename,
         mock_consume,
+        mock_write_dimensions,
         mock_assign_lab_ids,
         mock_out,
         mock_logger,
@@ -1001,6 +1014,7 @@ class TestFlushBuffers:
         )
 
         # Doesn't expect to consume all buffers since the first one raises error and skips the rest
+        mock_write_dimensions.assert_called_once_with(checkouts_buf)
         mock_consume.assert_called_once_with(issues_buf, "issues")
 
         # Inside of the function the `out` is called before the clear

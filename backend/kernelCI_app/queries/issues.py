@@ -60,7 +60,7 @@ def get_issue_builds(
         FROM
             INCIDENTS INC
             INNER JOIN BUILDS B ON (INC.BUILD_ID = B.ID)
-            LEFT JOIN CHECKOUTS C ON (B.CHECKOUT_ID = C.ID)
+            LEFT JOIN fact_checkouts_read C ON (B.CHECKOUT_ID = C.ID)
         WHERE
             INC.ISSUE_ID = %(issue_id)s
             AND {version_clause}
@@ -103,7 +103,7 @@ def get_issue_tests(
             LEFT JOIN TESTS T ON (INC.TEST_ID = T.ID)
             LEFT JOIN LABS TL ON (T.LAB_ID = TL.ID)
             LEFT JOIN BUILDS B ON (T.BUILD_ID = B.ID)
-            LEFT JOIN CHECKOUTS C ON (B.CHECKOUT_ID = C.ID)
+            LEFT JOIN fact_checkouts_read C ON (B.CHECKOUT_ID = C.ID)
         WHERE
             (
                 INC.ISSUE_ID = %(issue_id)s
@@ -339,7 +339,7 @@ def get_issue_seen_data(
                     IC.build_id = B.id
                     OR T.build_id = B.id
                 )
-                LEFT JOIN checkouts C ON B.checkout_id = C.id
+                LEFT JOIN fact_checkouts_read C ON B.checkout_id = C.id
                 WHERE
                     IC.issue_id = ANY(%(issue_id_list)s)
                     AND C.tree_name IS NOT NULL
@@ -391,7 +391,7 @@ def get_issue_seen_data(
                         IC.build_id = BLD.id
                         OR T.build_id = BLD.id
                     )
-                    LEFT JOIN checkouts C ON BLD.checkout_id = C.id
+                    LEFT JOIN fact_checkouts_read C ON BLD.checkout_id = C.id
                 ORDER BY
                     IC.issue_id,
                     C.start_time {order_direction} NULLS LAST
@@ -502,7 +502,7 @@ def get_issue_first_good_checkouts(
                     C.git_repository_branch,
                     C.git_commit_name,
                     C.tree_name
-                FROM checkouts C
+                FROM fact_checkouts_read C
                 WHERE
                     C.tree_name = ls.tree_name
                     AND C.git_repository_url IS NOT DISTINCT FROM ls.git_repository_url
@@ -586,7 +586,7 @@ def get_issue_next_checkout_data(*, issue_id_list: list[str]) -> list[dict]:
                     IC.build_id = BLD.id
                     OR T.build_id = BLD.id
                 )
-                LEFT JOIN checkouts C ON BLD.checkout_id = C.id
+                LEFT JOIN fact_checkouts_read C ON BLD.checkout_id = C.id
             ORDER BY
                 IC.issue_id,
                 C.start_time DESC NULLS LAST
@@ -613,8 +613,7 @@ def get_issue_next_checkout_data(*, issue_id_list: list[str]) -> list[dict]:
                     C.git_repository_branch,
                     C.tree_name,
                     C.origin
-                FROM
-                    checkouts C
+                FROM fact_checkouts_read C
                 WHERE
                     C.origin = LS.origin
                     AND C.tree_name IS NOT DISTINCT FROM LS.tree_name
@@ -706,7 +705,7 @@ def get_issue_trees_data(
                 IC.BUILD_ID = B.ID
                 OR T.BUILD_ID = B.ID
             )
-            LEFT JOIN CHECKOUTS C ON B.CHECKOUT_ID = C.ID
+            LEFT JOIN fact_checkouts_read C ON B.CHECKOUT_ID = C.ID
         WHERE
             (I.ID, I.VERSION) {comparison} ({tuple_str})
         """
