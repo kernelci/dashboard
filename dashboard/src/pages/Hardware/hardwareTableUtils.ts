@@ -26,6 +26,7 @@ export const buildHardwareDetailsSearch = ({
     gitCommitHash: _gitCommitHash,
     tableSort: _tableSort,
     registryFilter: _registryFilter,
+    page: _page,
     ...searchWithoutTreeParams
   } = previousSearch;
 

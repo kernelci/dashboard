@@ -53,6 +53,7 @@ export const parseSearch = (searchStr: string): AnySchema => {
     types: {
       i: 'number',
       ls: 'number',
+      pg: 'number',
       x: 'string[]',
       st: 'number',
       et: 'number',
@@ -153,6 +154,7 @@ const generalMinifiedParams: Record<SearchParamsKeys, string> = {
   diffFilter: 'df',
   treeSearch: 'ts',
   listingSize: 'ls',
+  page: 'pg',
   hardwareSearch: 'hs',
   labsSearch: 'lsr',
   issueSearch: 'is',

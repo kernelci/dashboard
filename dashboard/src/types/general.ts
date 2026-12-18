@@ -153,6 +153,8 @@ export const zListingSize = z
   .optional(z.number().min(1).catch(DEFAULT_LISTING_ITEMS))
   .default(DEFAULT_LISTING_ITEMS);
 
+export const zPage = z.number().int().min(1).optional().catch(undefined);
+
 /** Sentinel for an explicit unsorted state when the table default is not unsorted. */
 export const TABLE_SORT_UNSORTED = 'none' as const;
 
@@ -303,6 +305,7 @@ export type SearchParamsKeys =
   | 'diffFilter'
   | 'treeSearch'
   | 'listingSize'
+  | 'page'
   | 'hardwareSearch'
   | 'labsSearch'
   | 'issueSearch'

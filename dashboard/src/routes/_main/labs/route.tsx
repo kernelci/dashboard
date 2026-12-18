@@ -4,6 +4,7 @@ import { z } from 'zod';
 import {
   makeZIntervalInDays,
   zListingSize,
+  zPage,
   type SearchSchema,
 } from '@/types/general';
 import {
@@ -21,6 +22,7 @@ const zLabsSchema = z.object({
   intervalInDays: makeZIntervalInDays(REDUCED_TIME_SEARCH),
   labsSearch: z.string().catch(''),
   listingSize: zListingSize,
+  page: zPage,
 } satisfies SearchSchema);
 
 export const Route = createFileRoute('/_main/labs')({

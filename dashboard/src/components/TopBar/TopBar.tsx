@@ -27,7 +27,11 @@ const OriginSelect = (): JSX.Element => {
     (value: string) => {
       navigate({
         to: '.',
-        search: previousSearch => ({ ...previousSearch, origin: value }),
+        search: previousSearch => ({
+          ...previousSearch,
+          origin: value,
+          page: undefined,
+        }),
       });
     },
     [navigate],

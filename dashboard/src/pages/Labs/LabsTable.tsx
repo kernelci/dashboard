@@ -1,6 +1,7 @@
 import type {
   ColumnDef,
   ColumnFiltersState,
+  OnChangeFn,
   SortingState,
 } from '@tanstack/react-table';
 import {
@@ -133,13 +134,23 @@ export function LabsTable({
     listingSize,
   );
 
+  const handleSortingChange: OnChangeFn<SortingState> = updater => {
+    setSorting(updater);
+    navigate({
+      search: prev => ({ ...prev, page: undefined }),
+      replace: true,
+      state: s => s,
+    });
+  };
+
   const table = useReactTable({
     data: labTableRows,
     columns,
-    onSortingChange: setSorting,
+    onSortingChange: handleSortingChange,
     onColumnFiltersChange: setColumnFilters,
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
+    autoResetPageIndex: false,
     onPaginationChange: paginationUpdater,
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
@@ -176,7 +187,7 @@ export function LabsTable({
               linkProps={{
                 to: '/labs/$labName',
                 params: { labName: row.original.lab_name },
-                search: previous => previous,
+                search: ({ page: _page, ...previous }) => previous,
                 state: s => s,
               }}
             >
@@ -197,7 +208,7 @@ export function LabsTable({
   const navigateWithPageSize = useCallback(
     (pageSize: number) => {
       navigate({
-        search: prev => ({ ...prev, listingSize: pageSize }),
+        search: prev => ({ ...prev, listingSize: pageSize, page: undefined }),
         state: s => s,
       });
     },

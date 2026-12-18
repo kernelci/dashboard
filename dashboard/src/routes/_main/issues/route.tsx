@@ -2,7 +2,12 @@ import { createFileRoute, stripSearchParams } from '@tanstack/react-router';
 
 import { z } from 'zod';
 
-import { zDiffFilter, zListingSize, type SearchSchema } from '@/types/general';
+import {
+  zDiffFilter,
+  zListingSize,
+  zPage,
+  type SearchSchema,
+} from '@/types/general';
 import { DEFAULT_LISTING_ITEMS } from '@/utils/constants/general';
 import { CULPRIT_CODE, HAS_INCIDENT_OPTION } from '@/utils/constants/issues';
 
@@ -26,6 +31,7 @@ export const issueListingSearchSchema = z.object({
   endTimestampInSeconds: z.number().int().positive().optional(),
   issueSearch: z.string().catch(''),
   listingSize: zListingSize,
+  page: zPage,
   diffFilter: zDiffFilter.default(DEFAULT_ISSUE_LISTING_DIFFFILTER),
 } satisfies SearchSchema);
 

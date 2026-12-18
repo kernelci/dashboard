@@ -65,7 +65,7 @@ const getLinkProps = (
       to: '/tree/$treeId',
       params: { treeId: row.original.git_commit_hash },
       state: s => s,
-      search: ({ tableSort: _tableSort, ...previousSearch }) => ({
+      search: ({ tableSort: _tableSort, page: _page, ...previousSearch }) => ({
         ...previousSearch,
         origin: row.original.origin,
         treeInfo: {
@@ -255,6 +255,7 @@ export const IssueTable = ({
     onSortingChange: handleSortingChange,
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
+    autoResetPageIndex: false,
     onPaginationChange: paginationUpdater,
     getSortedRowModel: getSortedRowModel(),
     onColumnVisibilityChange: setColumnVisibility,
@@ -314,7 +315,7 @@ export const IssueTable = ({
   const navigateWithPageSize = useCallback(
     (pageSize: number) => {
       navigate({
-        search: prev => ({ ...prev, listingSize: pageSize }),
+        search: prev => ({ ...prev, listingSize: pageSize, page: undefined }),
         state: s => s,
       });
     },

@@ -64,6 +64,7 @@ export const HardwareListingFilter = ({
       search: previousSearch => ({
         ...previousSearch,
         diffFilter: cleanedFilter,
+        page: undefined,
       }),
       state: s => s,
     });
