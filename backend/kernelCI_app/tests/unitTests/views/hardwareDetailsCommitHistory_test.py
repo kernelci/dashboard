@@ -19,10 +19,14 @@ class TestHardwareDetailsCommitHistoryView(SimpleTestCase):
         self.url = "/hardware/1/commit-history"
 
     @patch(
+        "kernelCI_app.helpers.errorHandling.hardware_retained",
+        return_value=True,
+    )
+    @patch(
         "kernelCI_app.views.hardwareDetailsCommitHistoryView.get_hardware_commit_history"
     )
     def test_get_hardware_details_commit_history_returns_table_when_rows_valid(
-        self, mock_get_hardware_commit_history
+        self, mock_get_hardware_commit_history, _retained
     ):
         start_time = datetime(2025, 1, 1, tzinfo=timezone.utc)
         mock_get_hardware_commit_history.return_value = [
@@ -71,10 +75,14 @@ class TestHardwareDetailsCommitHistoryView(SimpleTestCase):
         )
 
     @patch(
+        "kernelCI_app.helpers.errorHandling.hardware_retained",
+        return_value=True,
+    )
+    @patch(
         "kernelCI_app.views.hardwareDetailsCommitHistoryView.get_hardware_commit_history"
     )
     def test_get_hardware_details_commit_history_success(
-        self, mock_get_hardware_commit_history
+        self, mock_get_hardware_commit_history, _retained
     ):
         mock_get_hardware_commit_history.return_value = [
             ("tree1", "repo1", "branch1", "commit1", "tag1", "name1", "hash1", "time1"),
@@ -97,7 +105,17 @@ class TestHardwareDetailsCommitHistoryView(SimpleTestCase):
         self.assertEqual(response.status_code, HTTPStatus.OK)
         self.assertEqual(response.data, {"commit_history_table": {}})
 
-    def test_get_hardware_details_commit_history_ok_with_error(self):
+    @patch(
+        "kernelCI_app.helpers.errorHandling.hardware_retained",
+        return_value=False,
+    )
+    @patch(
+        "kernelCI_app.views.hardwareDetailsCommitHistoryView.get_hardware_commit_history",
+        return_value=[],
+    )
+    def test_get_hardware_details_commit_history_ok_with_error(
+        self, _history, _retained
+    ):
         request = self.factory.post(
             self.url,
             data=json.dumps(
@@ -112,10 +130,9 @@ class TestHardwareDetailsCommitHistoryView(SimpleTestCase):
         )
         response = self.view.post(request, hardware_id="1")
 
-        self.assertEqual(response.status_code, HTTPStatus.OK)
-        self.assertEqual(
-            response.data, {"error": ClientStrings.HARDWARE_COMMIT_HISTORY_NOT_FOUND}
-        )
+        self.assertEqual(response.status_code, HTTPStatus.NOT_FOUND)
+        self.assertEqual(response.data["resource"], "hardware")
+        self.assertEqual(response.data["error"], ClientStrings.HARDWARE_NOT_FOUND)
 
     def test_get_hardware_details_commit_history_invalid_json_body(self):
         request = self.factory.post(
@@ -164,6 +181,10 @@ class TestHardwareDetailsCommitHistoryView(SimpleTestCase):
         self.assertIsInstance(response.data, str)
         self.assertIn("commitHeads", response.data)
 
+    @patch(
+        "kernelCI_app.helpers.errorHandling.hardware_retained",
+        return_value=True,
+    )
     @patch.object(HardwareDetailsCommitHistoryView, "_sanitize_checkouts")
     @patch(
         "kernelCI_app.views.hardwareDetailsCommitHistoryView.get_hardware_commit_history"
@@ -172,6 +193,7 @@ class TestHardwareDetailsCommitHistoryView(SimpleTestCase):
         self,
         mock_get_hardware_commit_history,
         mock_sanitize_checkouts,
+        _retained,
     ):
         mock_get_hardware_commit_history.return_value = [
             ("tree1", "repo1", "branch1", ["tag1"], "name1", "hash1", "time1"),
@@ -194,3 +216,41 @@ class TestHardwareDetailsCommitHistoryView(SimpleTestCase):
 
         self.assertEqual(response.status_code, HTTPStatus.INTERNAL_SERVER_ERROR)
         self.assertIsInstance(response.data, str)
+
+    @patch(
+        "kernelCI_app.helpers.errorHandling.hardware_retained",
+        return_value=False,
+    )
+    @patch(
+        "kernelCI_app.views.hardwareDetailsCommitHistoryView.get_hardware_commit_history",
+        return_value=[
+            (
+                "tree1",
+                "repo1",
+                "branch1",
+                ["tag1"],
+                "name1",
+                "hash1",
+                datetime(2025, 1, 1, tzinfo=timezone.utc),
+                "maestro",
+            ),
+        ],
+    )
+    def test_history_for_missing_hardware(self, _history, retained):
+        body = json.dumps(
+            {
+                "origin": "maestro",
+                "startTimestampInSeconds": 1737487800,
+                "endTimestampInSeconds": 1737574200,
+                "commitHeads": [],
+            }
+        )
+
+        request = self.factory.post(
+            self.url, data=body, content_type="application/json"
+        )
+        missing = self.view.post(request, hardware_id="missing")
+
+        self.assertEqual(missing.status_code, HTTPStatus.NOT_FOUND)
+        self.assertEqual(missing.data["resource"], "hardware")
+        retained.assert_called_once()

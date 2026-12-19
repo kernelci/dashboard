@@ -1,4 +1,4 @@
-openapi: 3.0.3
+openapi: 3.1.0
 info:
   title: KernelCI Dashboard API
   version: 0.9.0
@@ -51,6 +51,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/BuildDetailsResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/build/{build_id}/issues:
     get:
       operationId: build_issues_retrieve
@@ -74,6 +80,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/DetailsIssuesResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/build/{build_id}/tests:
     get:
       operationId: build_tests_retrieve
@@ -97,6 +109,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/BuildTestsResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/hardware/:
     get:
       operationId: hardware_retrieve
@@ -512,6 +530,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/HardwareDetailsFullResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/hardware/{hardware_id}/boots:
     post:
       operationId: hardware_boots_create
@@ -555,6 +579,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/HardwareDetailsBootsResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/hardware/{hardware_id}/builds:
     post:
       operationId: hardware_builds_create
@@ -590,6 +620,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/HardwareDetailsBuildsResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/hardware/{hardware_id}/commit-history:
     post:
       operationId: hardware_commit_history_create
@@ -625,6 +661,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/HardwareCommitHistoryResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/hardware/{hardware_id}/summary:
     post:
       operationId: hardware_summary_create
@@ -660,6 +702,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/HardwareDetailsSummaryResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/hardware/{hardware_id}/tests:
     post:
       operationId: hardware_tests_create
@@ -703,6 +751,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/HardwareDetailsTestsResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/hardware/filters/:
     get:
       operationId: hardware_filters_retrieve
@@ -1007,6 +1061,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/IssueDetailsResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/issue/{issue_id}/builds:
     get:
       operationId: issue_builds_retrieve
@@ -1039,6 +1099,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/IssueBuildsResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/issue/{issue_id}/tests:
     get:
       operationId: issue_tests_retrieve
@@ -1071,6 +1137,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/IssueTestsResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/issue/extras/:
     post:
       operationId: issue_extras_create
@@ -1173,6 +1245,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/LabDetailsResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/labs/{lab_name}/boots/:
     get:
       operationId: labs_boots_retrieve
@@ -1210,6 +1288,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/LabBootRowsResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/labs/{lab_name}/builds/:
     get:
       operationId: labs_builds_retrieve
@@ -1247,6 +1331,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/LabBuildRowsResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/labs/{lab_name}/lab-attention/:
     get:
       operationId: labs_lab_attention_retrieve
@@ -1284,6 +1374,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/LabAttentionResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/labs/{lab_name}/tests/:
     get:
       operationId: labs_tests_retrieve
@@ -1321,6 +1417,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/LabTestRowsResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/log-downloader/:
     get:
       operationId: log_downloader_retrieve
@@ -1615,6 +1717,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/TestDetailsResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/test/{test_id}/issues:
     get:
       operationId: test_issues_retrieve
@@ -1638,6 +1746,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/DetailsIssuesResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/test/status-history:
     get:
       operationId: test_status_history_retrieve
@@ -1721,6 +1835,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/TestStatusHistoryResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/tree/:
     get:
       operationId: tree_retrieve
@@ -1836,6 +1956,24 @@ paths:
               schema:
                 $ref: '#/components/schemas/TreeReportResponse'
           description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                required:
+                - error
+          description: A query parameter is invalid, or the minimum age is not less
+            than the maximum age.
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/tree/{commit_hash}/boots:
     get:
       operationId: tree_boots_retrieve
@@ -1888,6 +2026,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/CommonDetailsBootsResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/tree/{commit_hash}/builds:
     get:
       operationId: tree_builds_retrieve
@@ -1932,6 +2076,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/TreeDetailsBuildsResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/tree/{commit_hash}/commits:
     get:
       operationId: tree_commits_retrieve
@@ -2017,6 +2167,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/TreeCommitsResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/tree/{commit_hash}/full:
     get:
       operationId: tree_full_retrieve
@@ -2059,8 +2215,14 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TreeDetailsFullResponseOrError'
+                $ref: '#/components/schemas/TreeDetailsFullResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/tree/{commit_hash}/summary:
     get:
       operationId: tree_summary_retrieve
@@ -2103,8 +2265,14 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SummaryResponseOrError'
+                $ref: '#/components/schemas/SummaryResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/tree/{commit_hash}/tests:
     get:
       operationId: tree_tests_retrieve
@@ -2157,6 +2325,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/CommonDetailsTestsResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/tree/{tree_name}/{git_branch}:
     get:
       operationId: tree_retrieve_2
@@ -2200,8 +2374,14 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TreeLatestResponseOrError'
+                $ref: '#/components/schemas/TreeLatestResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/tree/{tree_name}/{git_branch}/{commit_hash}/boots:
     get:
       operationId: tree_boots_retrieve_2
@@ -2252,6 +2432,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/CommonDetailsBootsResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/tree/{tree_name}/{git_branch}/{commit_hash}/builds:
     get:
       operationId: tree_builds_retrieve_2
@@ -2294,6 +2480,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/TreeDetailsBuildsResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/tree/{tree_name}/{git_branch}/{commit_hash}/commits:
     get:
       operationId: tree_commits_retrieve_3
@@ -2373,6 +2565,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/TreeCommitsResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/tree/{tree_name}/{git_branch}/{commit_hash}/full:
     get:
       operationId: tree_full_retrieve_2
@@ -2413,8 +2611,14 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TreeDetailsFullResponseOrError'
+                $ref: '#/components/schemas/TreeDetailsFullResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/tree/{tree_name}/{git_branch}/{commit_hash}/summary:
     get:
       operationId: tree_summary_retrieve_2
@@ -2455,8 +2659,14 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/SummaryResponseOrError'
+                $ref: '#/components/schemas/SummaryResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/tree/{tree_name}/{git_branch}/{commit_hash}/tests:
     get:
       operationId: tree_tests_retrieve_2
@@ -2507,6 +2717,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/CommonDetailsTestsResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/tree/{tree_name}/{git_branch}/commits:
     get:
       operationId: tree_commits_retrieve_2
@@ -2552,6 +2768,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/TreeCommitsListResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/tree/{tree_name}/{git_branch}/compare:
     get:
       operationId: tree_compare_retrieve
@@ -2602,6 +2824,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/TreeCompareResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/tree/{tree_name}/{git_branch}/compare/boots:
     get:
       operationId: tree_compare_boots_retrieve
@@ -2652,6 +2880,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/TreeCompareBootsTestsResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/tree/{tree_name}/{git_branch}/compare/builds:
     get:
       operationId: tree_compare_builds_retrieve
@@ -2702,6 +2936,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/TreeCompareBuildsResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/tree/{tree_name}/{git_branch}/compare/tests:
     get:
       operationId: tree_compare_tests_retrieve
@@ -2752,6 +2992,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/TreeCompareBootsTestsResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
   /api/tree/commits-history:
     get:
       operationId: tree_commits_history_retrieve
@@ -2849,6 +3095,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/TreeCommitsResponse'
           description: ''
+        '404':
+          description: The requested resource does not exist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MissingResource'
 components:
   schemas:
     BuildArchitectures:
@@ -5637,12 +5889,6 @@ components:
       - status
       title: RegressionHistoryItem
       type: object
-    ResourceEnum:
-      enum:
-      - tree
-      - branch
-      - commit
-      type: string
     StatusCount:
       properties:
         PASS:
@@ -5727,11 +5973,6 @@ components:
       - filters
       title: SummaryResponse
       type: object
-    SummaryResponseOrError:
-      anyOf:
-      - $ref: '#/components/schemas/SummaryResponse'
-      - $ref: '#/components/schemas/TreeNotFoundResponse'
-      title: SummaryResponseOrError
     TestArchSummaryItem:
       properties:
         arch:
@@ -6423,11 +6664,6 @@ components:
       - builds
       title: TreeDetailsFullResponse
       type: object
-    TreeDetailsFullResponseOrError:
-      anyOf:
-      - $ref: '#/components/schemas/TreeDetailsFullResponse'
-      - $ref: '#/components/schemas/TreeNotFoundResponse'
-      title: TreeDetailsFullResponseOrError
     TreeEntityTypes:
       enum:
       - builds
@@ -6468,11 +6704,6 @@ components:
       - git_repository_branch
       title: TreeLatestResponse
       type: object
-    TreeLatestResponseOrError:
-      anyOf:
-      - $ref: '#/components/schemas/TreeLatestResponse'
-      - $ref: '#/components/schemas/TreeNotFoundResponse'
-      title: TreeLatestResponseOrError
     TreeListingItem:
       properties:
         id:
@@ -6519,20 +6750,6 @@ components:
         $ref: '#/components/schemas/TreeListingItem'
       title: TreeListingResponse
       type: array
-    TreeNotFoundResponse:
-      properties:
-        error:
-          title: Error
-          type: string
-        resource:
-          allOf:
-          - $ref: '#/components/schemas/ResourceEnum'
-          title: Resource
-      required:
-      - error
-      - resource
-      title: TreeNotFoundResponse
-      type: object
     TreeReportIssues:
       properties:
         builds:
@@ -6658,6 +6875,18 @@ components:
       required:
       - route
       - time_ms
+    MissingResource:
+      type: object
+      properties:
+        error:
+          type: string
+        resource:
+          type: string
+        hash:
+          type: string
+      required:
+      - error
+      - resource
   securitySchemes:
     basicAuth:
       type: http

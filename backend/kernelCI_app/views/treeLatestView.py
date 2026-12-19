@@ -10,7 +10,11 @@ from rest_framework.views import APIView
 
 from kernelCI_app.constants.general import DEFAULT_ORIGIN
 from kernelCI_app.constants.localization import ClientStrings
-from kernelCI_app.queries.tree import get_latest_tree, get_tree_not_found
+from kernelCI_app.helpers.errorHandling import (
+    missing_resource,
+    missing_tree,
+)
+from kernelCI_app.queries.tree import get_latest_tree
 from kernelCI_app.typeModels.commonOpenApiParameters import (
     GIT_BRANCH_PATH_PARAM,
     TREE_NAME_PATH_PARAM,
@@ -19,13 +23,14 @@ from kernelCI_app.typeModels.treeDetails import (
     TreeLatestPathParameters,
     TreeLatestQueryParameters,
     TreeLatestResponse,
-    TreeLatestResponseOrError,
 )
 
 
 class TreeLatest(APIView):
+    has_missing_resource = True
+
     @extend_schema(
-        responses=TreeLatestResponseOrError,
+        responses=TreeLatestResponse,
         parameters=[
             TREE_NAME_PATH_PARAM,
             GIT_BRANCH_PATH_PARAM,
@@ -57,14 +62,14 @@ class TreeLatest(APIView):
         )
 
         if tree_data is None:
-            not_found = get_tree_not_found(
+            missing = missing_tree(
                 origin=origin,
                 tree_name=parsed_params.tree_name,
                 git_branch=parsed_params.git_branch,
                 commit_hash=query_params.commit_hash,
             )
-            if not_found is not None:
-                return Response(not_found.model_dump(), status=HTTPStatus.OK)
+            if missing is not None:
+                return missing
             tree_not_found_error_message = ClientStrings.TREE_NOT_FOUND
             if request.GET.get("origin") is None:
                 tree_not_found_error_message += (
@@ -74,9 +79,9 @@ class TreeLatest(APIView):
             params = parsed_params.model_dump()
             params.update(query_params.model_dump())
 
-            return Response(
-                data={"error": tree_not_found_error_message, "params": params},
-                status=HTTPStatus.OK,
+            return missing_resource(
+                {"error": tree_not_found_error_message, "params": params},
+                resource="tree",
             )
 
         # The `old_api_url` is only used in the backend response in order to

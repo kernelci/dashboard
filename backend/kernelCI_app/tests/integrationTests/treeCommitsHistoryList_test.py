@@ -1,10 +1,13 @@
 from http import HTTPStatus
 
 import pytest
+from rest_framework.test import APIRequestFactory
 
+from kernelCI_app.tests.factories.checkout_factory import CheckoutFactory
 from kernelCI_app.tests.utils.asserts import assert_status_code_and_error_response
 from kernelCI_app.tests.utils.client.treeClient import TreeClient
 from kernelCI_app.utils import string_to_json
+from kernelCI_app.views.treeCommitsHistory import TreeCommitsHistoryList
 from requests import Response
 
 client = TreeClient()
@@ -21,8 +24,8 @@ def request_data(query: dict) -> tuple[Response, dict]:
     [
         (
             {"origin": "maestro", "commit_hashes": "invalid_hash"},
-            HTTPStatus.OK,
-            False,
+            HTTPStatus.NOT_FOUND,
+            True,
         ),
         (
             {"origin": "maestro"},
@@ -108,3 +111,35 @@ def test_tree_commits_history_list_with_types(query: dict) -> None:
         status_code=HTTPStatus.OK,
         should_error=False,
     )
+
+
+@pytest.mark.django_db
+def test_types_builds_on_a_checkout_with_no_builds_is_200() -> None:
+    first = "ef143cc9d68aecf16ec4942e399e7699266b288f"
+    second = "fdf4d20b86285d7b4d1c2d3349a1bd1bc41b24ba"
+    CheckoutFactory(id=first)
+    CheckoutFactory(id=second)
+    view = TreeCommitsHistoryList()
+    factory = APIRequestFactory()
+
+    present = view.get(
+        factory.get(
+            "/api/tree/commits",
+            {
+                "origin": "maestro",
+                "commit_hashes": f"{first},{second}",
+                "types": "builds",
+            },
+        )
+    )
+    assert present.status_code == HTTPStatus.OK
+    assert [row["git_commit_hash"] for row in present.data] == [first, second]
+
+    missing = view.get(
+        factory.get(
+            "/api/tree/commits",
+            {"origin": "maestro", "commit_hashes": "not-a-checkout", "types": "builds"},
+        )
+    )
+    assert missing.status_code == HTTPStatus.NOT_FOUND
+    assert missing.data["resource"] == "commit"

@@ -24,9 +24,12 @@ from kernelCI_app.typeModels.treeDetails import (
     DirectTreeDetailsQueryParameters,
     TreeDetailsQueryParameters,
 )
+from kernelCI_app.views.treeDetailsBootsView import _tree_history_response
 
 
 class BaseTreeDetailsTests(APIView):
+    has_missing_resource = True
+
     def get(
         self,
         request: HttpRequest,
@@ -50,7 +53,15 @@ class BaseTreeDetailsTests(APIView):
             )
         except ValidationError as e:
             return Response(data=e.json(), status=HTTPStatus.INTERNAL_SERVER_ERROR)
-        return Response(response)
+        return _tree_history_response(
+            response,
+            section="tests",
+            origin=origin,
+            git_url=git_url,
+            git_branch=git_branch,
+            tree_name=tree_name,
+            commit_hash=commit_hash,
+        )
 
 
 class TreeDetailsTestsDirect(BaseTreeDetailsTests):

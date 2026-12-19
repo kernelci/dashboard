@@ -13,8 +13,10 @@ from kernelCI_app.constants.general import (
     UNCATEGORIZED_STRING,
     UNKNOWN_STRING,
 )
-from kernelCI_app.constants.localization import ClientStrings
-from kernelCI_app.helpers.errorHandling import create_api_error_response
+from kernelCI_app.helpers.errorHandling import (
+    create_api_error_response,
+    missing_tree,
+)
 from kernelCI_app.helpers.filters import (
     FilterParams,
     InvalidComparisonOPError,
@@ -50,9 +52,33 @@ from kernelCI_app.typeModels.treeListing import TestStatusCount
 from kernelCI_app.utils import is_boot
 
 
+def _empty_commit_history(
+    *,
+    origin,
+    tree_name,
+    git_branch,
+    git_url,
+    commit_hash,
+) -> Response:
+    has_identity = commit_hash is not None or any((git_url, tree_name, git_branch))
+    if has_identity:
+        missing = missing_tree(
+            origin=origin,
+            tree_name=tree_name,
+            git_branch=git_branch,
+            commit_hash=commit_hash,
+            git_url=git_url,
+        )
+        if missing is not None:
+            return missing
+    return Response(TreeCommitsResponse([]).model_dump(by_alias=True))
+
+
 # TODO Move this endpoint to a function so it doesn't
 # have to be another request, it can be called from the tree details endpoint
 class BaseTreeCommitsHistory(APIView):
+    has_missing_resource = True
+
     def __init__(self):
         self.commit_hashes = {}
         self.filterParams = None
@@ -430,9 +456,12 @@ class BaseTreeCommitsHistory(APIView):
         )
 
         if not rows:
-            return create_api_error_response(
-                error_message=ClientStrings.TREE_COMMITS_HISTORY_NOT_FOUND,
-                status_code=HTTPStatus.OK,
+            return _empty_commit_history(
+                origin=params.origin,
+                tree_name=tree_name,
+                git_branch=params.git_branch or git_branch,
+                git_url=params.git_url,
+                commit_hash=commit_hash,
             )
 
         self._process_rows(rows, params.types)
@@ -708,6 +737,23 @@ class TreeCommitsHistoryList(BaseTreeCommitsHistory):
                 self.filterParams.filterTestDurationMax,
             ),
         )
+
+        seen = {row["git_commit_hash"] for row in commit_history_list}
+        for commit_hash in commit_hashes:
+            if commit_hash in seen:
+                continue
+            missing = missing_tree(
+                origin=params.origin,
+                tree_name=params.tree_name,
+                git_branch=params.git_branch,
+                commit_hash=commit_hash,
+                git_url=params.git_url,
+                blank_is_null=bool(
+                    params.tree_name or params.git_branch or params.git_url
+                ),
+            )
+            if missing is not None:
+                return missing
 
         results = self.aggregate_commits(commit_hashes, commit_history_list)
 

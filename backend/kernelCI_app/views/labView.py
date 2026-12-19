@@ -6,8 +6,9 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from kernelCI_app.constants.localization import ClientStrings
-from kernelCI_app.helpers.errorHandling import create_api_error_response
+from kernelCI_app.helpers.errorHandling import (
+    create_api_error_response,
+)
 from kernelCI_app.queries.labs import get_lab_listing_data
 from kernelCI_app.typeModels.commonListing import (
     ListingInterval,
@@ -67,10 +68,7 @@ class LabView(APIView):
             result = LabListingResponse(labs=sanitized_records)
 
             if len(result.labs) < 1:
-                return create_api_error_response(
-                    error_message=ClientStrings.NO_LABS_FOUND,
-                    status_code=HTTPStatus.OK,
-                )
+                return Response({"labs": []}, status=HTTPStatus.OK)
         except ValidationError as e:
             return create_api_error_response(
                 error_message=e.json(),

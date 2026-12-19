@@ -16,6 +16,12 @@ class TestTreeDetailsCompareView(SimpleTestCase):
         self.tests_view = TreeDetailsTestsCompare()
         self.hash_a = "aaa111"
         self.hash_b = "bbb222"
+        self.resolved = patch(
+            "kernelCI_app.views.treeCompareView.resolve_checkout",
+            side_effect=lambda **kwargs: (kwargs["commit_hash"], None),
+        )
+        self.resolved.start()
+        self.addCleanup(self.resolved.stop)
 
     def _diff_row(
         self,

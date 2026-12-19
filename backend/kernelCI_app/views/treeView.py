@@ -6,8 +6,6 @@ from pydantic import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from kernelCI_app.constants.localization import ClientStrings
-from kernelCI_app.helpers.errorHandling import create_api_error_response
 from kernelCI_app.queries.tree import get_tree_listing_data_denormalized
 from kernelCI_app.typeModels.commonListing import (
     ListingQueryParameters,
@@ -70,10 +68,7 @@ class TreeView(APIView):
         )
 
         if not trees_raw:
-            return create_api_error_response(
-                error_message=ClientStrings.NO_TREES_FOUND,
-                status_code=HTTPStatus.OK,
-            )
+            return Response([], status=HTTPStatus.OK)
 
         try:
             sanitized_records = self._sanitize_records(trees_raw=trees_raw)
