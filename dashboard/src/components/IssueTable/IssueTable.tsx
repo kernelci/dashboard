@@ -46,7 +46,6 @@ import { TouchDetails } from '@/components/Tooltip/TouchDetails';
 import { valueOrEmpty } from '@/lib/string';
 
 import { TooltipDateTime } from '@/components/TooltipDateTime';
-import { shouldShowRelativeDate } from '@/lib/date';
 import { RedirectFrom } from '@/types/general';
 
 import QuerySwitcher from '@/components/QuerySwitcher/QuerySwitcher';
@@ -181,7 +180,7 @@ const columns: ColumnDef<IssueListingTableItem>[] = [
       <TooltipDateTime
         dateTime={row.getValue('first_seen')}
         lineBreak={true}
-        showRelative={shouldShowRelativeDate(row.getValue('first_seen'))}
+        showRelative
       />
     ),
   },

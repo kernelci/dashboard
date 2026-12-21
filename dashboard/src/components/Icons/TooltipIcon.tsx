@@ -1,7 +1,7 @@
 import type { JSX } from 'react';
 
 import { LiaQuestionCircle } from 'react-icons/lia';
-import { FormattedMessage } from 'react-intl';
+import { FormattedMessage, useIntl } from 'react-intl';
 
 import { formattedBreakLineValue, type MessagesKey } from '@/locales/messages';
 
@@ -14,6 +14,7 @@ export const TooltipIcon = ({
   contentClassName,
   tooltipId,
   tooltipValues,
+  labelId,
   icon,
 }: {
   triggerClassName?: string;
@@ -21,11 +22,17 @@ export const TooltipIcon = ({
   contentClassName?: string;
   tooltipId: MessagesKey;
   tooltipValues?: Record<string, unknown>;
+  labelId?: MessagesKey;
   icon?: JSX.Element;
 }): JSX.Element => {
+  const { formatMessage } = useIntl();
+
   return (
     <Tooltip>
-      <TooltipTrigger className={triggerClassName}>
+      <TooltipTrigger
+        className={triggerClassName}
+        aria-label={labelId ? formatMessage({ id: labelId }) : undefined}
+      >
         {icon ?? <LiaQuestionCircle className={iconClassName} />}
       </TooltipTrigger>
       <TooltipContent className={cn('whitespace-pre-line', contentClassName)}>
