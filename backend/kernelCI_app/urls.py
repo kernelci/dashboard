@@ -10,17 +10,44 @@ from drf_spectacular.views import (
 from kernelCI_app import views
 
 
-def view_cache(view, timeout: int = settings.CACHE_TIMEOUT):
-    return cache_page(timeout)(view.as_view())
+def view_cache(view, timeout: int = settings.CACHE_TIMEOUT, *, key_prefix=None):
+    return cache_page(timeout, key_prefix=key_prefix)(view.as_view())
+
+
+# Issue pages combine several readers. Keep cached responses separate at each rollout step.
+issue_cache_prefix = (
+    "-".join(
+        flag
+        for flag in (
+            "LISTING",
+            "SEEN",
+            "FIRST_GOOD_CHECKOUTS",
+            "NEXT_CHECKOUT",
+            "TREES",
+        )
+        if getattr(settings, f"USE_FACT_ISSUE_{flag}")
+    )
+    or None
+)
 
 
 urlpatterns = [
     path(
         "test/status-history",
-        view_cache(views.TestStatusHistory),
+        view_cache(
+            views.TestStatusHistory,
+            key_prefix="facts" if settings.USE_FACT_TEST_STATUS_HISTORY else None,
+        ),
         name="testStatusHistory",
     ),
-    path("test/<str:test_id>", view_cache(views.TestDetails), name="testDetails"),
+    path(
+        "test/<str:test_id>",
+        view_cache(
+            views.TestDetails,
+            key_prefix="facts" if settings.USE_FACT_TEST_DETAILS else None,
+        ),
+        name="testDetails",
+    ),
     path("tree/", view_cache(views.TreeView), name="tree"),
     path(
         "tree/<str:commit_hash>/full",
@@ -217,19 +244,33 @@ urlpatterns = [
         view_cache(views.HardwareByRevisionView),
         name="hardwareByRevision",
     ),
-    path("issue/", view_cache(views.IssueView), name="issue"),
+    path(
+        "issue/",
+        view_cache(views.IssueView, key_prefix=issue_cache_prefix),
+        name="issue",
+    ),
     path(
         "issue/extras/", view_cache(views.IssueExtraDetails), name="issueExtraDetails"
     ),
-    path("issue/<str:issue_id>", view_cache(views.IssueDetails), name="issueDetails"),
+    path(
+        "issue/<str:issue_id>",
+        view_cache(views.IssueDetails, key_prefix=issue_cache_prefix),
+        name="issueDetails",
+    ),
     path(
         "issue/<str:issue_id>/tests",
-        view_cache(views.IssueDetailsTests),
+        view_cache(
+            views.IssueDetailsTests,
+            key_prefix="facts" if settings.USE_FACT_ISSUE_TESTS else None,
+        ),
         name="issueDetailsTests",
     ),
     path(
         "issue/<str:issue_id>/builds",
-        view_cache(views.IssueDetailsBuilds),
+        view_cache(
+            views.IssueDetailsBuilds,
+            key_prefix="facts" if settings.USE_FACT_ISSUE_BUILDS else None,
+        ),
         name="issueDetailsBuilds",
     ),
     # DRF Spectacular

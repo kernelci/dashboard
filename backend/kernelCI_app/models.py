@@ -6,7 +6,23 @@ from django.contrib.postgres.indexes import GinIndex
 from django.db import models
 from django.db.models import F, Q
 from django.db.models.expressions import RawSQL
-from django.db.models.functions import MD5, Concat
+from django.db.models.functions import MD5, Cast, Concat
+
+
+class Md5Text(models.Func):
+    """md5 of the column's text cast. jsonb uniqueness follows the stored text."""
+
+    function = "MD5"
+    template = "md5((%(expressions)s)::text)"
+
+    def __init__(self, expression, **extra):
+        extra.setdefault("output_field", models.TextField())
+        super().__init__(expression, **extra)
+
+
+def md5_uuid(field):
+    """Keep all 128 bits of the digest in a fixed-width index key."""
+    return Cast(Md5Text(field), output_field=models.UUIDField())
 
 
 class StatusChoices(models.TextChoices):
@@ -169,12 +185,16 @@ class Commits(models.Model):
         CommitIdentity,
         on_delete=models.PROTECT,
         related_name="authored_commits",
+        blank=True,
+        null=True,
     )
     author_date = models.DateTimeField(blank=True, null=True)
     committer_identity = models.ForeignKey(
         CommitIdentity,
         on_delete=models.PROTECT,
         related_name="committed_commits",
+        blank=True,
+        null=True,
     )
     committer_date = models.DateTimeField(blank=True, null=True)
     fetched_from_url = models.TextField(blank=True, null=True)
@@ -228,6 +248,288 @@ class CommitParents(models.Model):
         indexes = [
             models.Index(fields=["parent"], name="commit_parents_parent_id"),
         ]
+
+
+class TextLookup(models.Model):
+    id = models.AutoField(primary_key=True)
+    value = models.TextField(unique=True)
+
+    class Meta:
+        abstract = True
+
+
+class CheckoutTree(models.Model):
+    """Origin, tree name, repository URL, and branch. Null means that key was omitted."""
+
+    id = models.AutoField(primary_key=True)
+    origin = models.TextField(blank=True, null=True)
+    tree_name = models.TextField(blank=True, null=True)
+    git_repository_url = models.TextField(blank=True, null=True)
+    git_repository_branch = models.TextField(blank=True, null=True)
+
+    class Meta:
+        db_table = "checkout_trees"
+        constraints = [
+            models.UniqueConstraint(
+                fields=[
+                    "origin",
+                    "tree_name",
+                    "git_repository_url",
+                    "git_repository_branch",
+                ],
+                name="checkout_trees_identity",
+                nulls_distinct=False,
+            ),
+        ]
+
+
+class LogUrlLookup(models.Model):
+    id = models.AutoField(primary_key=True)
+    value = models.TextField()
+
+    class Meta:
+        db_table = "lookup_log_url"
+        constraints = [
+            models.UniqueConstraint(md5_uuid("value"), name="lookup_log_url_md5"),
+        ]
+
+
+class LogExcerptLookup(models.Model):
+    id = models.AutoField(primary_key=True)
+    value = models.TextField()
+
+    class Meta:
+        db_table = "lookup_log_excerpt"
+        constraints = [
+            models.UniqueConstraint(md5_uuid("value"), name="lookup_log_excerpt_md5"),
+        ]
+
+
+class PatchsetFilesLookup(models.Model):
+    id = models.AutoField(primary_key=True)
+    value = models.JSONField()
+
+    class Meta:
+        db_table = "lookup_patchset_files"
+        constraints = [
+            models.UniqueConstraint(
+                md5_uuid("value"), name="lookup_patchset_files_md5"
+            ),
+        ]
+
+
+class MiscLookup(models.Model):
+    id = models.BigAutoField(primary_key=True)
+    value = models.JSONField()
+
+    class Meta:
+        db_table = "lookup_misc"
+        constraints = [
+            models.UniqueConstraint(md5_uuid("value"), name="lookup_misc_md5"),
+        ]
+
+
+class FactCheckouts(models.Model):
+    # Column order is 8-byte, 4-byte, bool, then text, so the tuple has no padding.
+    start_time = models.DateTimeField(blank=True, null=True)
+    field_timestamp = models.DateTimeField(
+        db_column="_timestamp", blank=True, null=True
+    )
+    origin_builds_finish_time = models.DateTimeField(blank=True, null=True)
+    origin_tests_finish_time = models.DateTimeField(blank=True, null=True)
+    misc = models.ForeignKey(
+        MiscLookup,
+        on_delete=models.PROTECT,
+        blank=True,
+        null=True,
+        db_index=False,
+        related_name="+",
+    )
+    id = models.AutoField(primary_key=True)
+    commit = models.ForeignKey(
+        Commits,
+        on_delete=models.PROTECT,
+        blank=True,
+        null=True,
+        related_name="+",
+    )
+    # db_index=False: fact_checkouts_tree_start starts with tree_id.
+    tree = models.ForeignKey(
+        CheckoutTree,
+        on_delete=models.PROTECT,
+        blank=True,
+        null=True,
+        db_index=False,
+        related_name="+",
+    )
+    log_url = models.ForeignKey(
+        LogUrlLookup,
+        on_delete=models.PROTECT,
+        blank=True,
+        null=True,
+        db_index=False,
+        related_name="+",
+    )
+    log_excerpt = models.ForeignKey(
+        LogExcerptLookup,
+        on_delete=models.PROTECT,
+        blank=True,
+        null=True,
+        db_index=False,
+        related_name="+",
+    )
+    patchset_files = models.ForeignKey(
+        PatchsetFilesLookup,
+        on_delete=models.PROTECT,
+        blank=True,
+        null=True,
+        db_index=False,
+        related_name="+",
+    )
+    valid = models.BooleanField(blank=True, null=True)
+    git_repository_branch_tip = models.BooleanField(blank=True, null=True)
+    # UniqueConstraint, not unique=True: unique=True also builds a text_pattern_ops index.
+    kci_id = models.TextField()
+    git_commit_name = models.TextField(blank=True, null=True)
+    patchset_hash = models.TextField(blank=True, null=True)
+    message_id = models.TextField(blank=True, null=True)
+    comment = models.TextField(blank=True, null=True)
+    git_commit_tags = ArrayField(models.TextField(), blank=True, null=True)
+
+    class Meta:
+        db_table = "fact_checkouts"
+        constraints = [
+            models.UniqueConstraint(fields=["kci_id"], name="fact_checkouts_kci_id"),
+        ]
+        indexes = [
+            models.Index(fields=["start_time"], name="fact_checkouts_start_time"),
+            models.Index(
+                fields=["tree", "start_time"],
+                name="fact_checkouts_tree_start",
+            ),
+            models.Index(fields=["field_timestamp"], name="fact_checkouts__timestamp"),
+            GinIndex(fields=["git_commit_tags"], name="fact_checkouts_commit_tags"),
+        ]
+
+
+class StatusIdField(models.CharField):
+    """PostgreSQL's single-byte "char" type."""
+
+    def db_type(self, connection):
+        return '"char"'
+
+
+class StatusLookup(models.Model):
+    id = StatusIdField(max_length=1, primary_key=True)
+    value = models.TextField(unique=True)
+
+    class Meta:
+        db_table = "lookup_status"
+
+
+class OriginLookup(TextLookup):
+    class Meta:
+        db_table = "lookup_origin"
+
+
+class ArchitectureLookup(TextLookup):
+    class Meta:
+        db_table = "lookup_architecture"
+
+
+class ConfigNameLookup(TextLookup):
+    class Meta:
+        db_table = "lookup_config_name"
+
+
+class CompilerLookup(TextLookup):
+    class Meta:
+        db_table = "lookup_compiler"
+
+
+class CommentLookup(models.Model):
+    id = models.AutoField(primary_key=True)
+    value = models.TextField()
+
+    class Meta:
+        db_table = "lookup_comment"
+        constraints = [
+            models.UniqueConstraint(md5_uuid("value"), name="lookup_comment_md5"),
+        ]
+
+
+class CommandLookup(models.Model):
+    id = models.AutoField(primary_key=True)
+    value = models.TextField()
+
+    class Meta:
+        db_table = "lookup_command"
+        constraints = [
+            models.UniqueConstraint(md5_uuid("value"), name="lookup_command_md5"),
+        ]
+
+
+def lookup_fk(model, *, db_index=False):
+    return models.ForeignKey(
+        model,
+        on_delete=models.PROTECT,
+        blank=True,
+        null=True,
+        db_index=db_index,
+        related_name="+",
+    )
+
+
+class FactBuilds(models.Model):
+    # Group columns by alignment. A stub build can have only its KCIDB id.
+    start_time = models.DateTimeField(blank=True, null=True)
+    field_timestamp = models.DateTimeField(
+        db_column="_timestamp", blank=True, null=True
+    )
+    duration = models.FloatField(blank=True, null=True)
+    misc = lookup_fk(MiscLookup)
+    id = models.AutoField(primary_key=True)
+    config_name = lookup_fk(ConfigNameLookup, db_index=True)
+    architecture = lookup_fk(ArchitectureLookup)
+    compiler = lookup_fk(CompilerLookup)
+    origin = lookup_fk(OriginLookup)
+    lab = lookup_fk(Labs)
+    checkout = lookup_fk(FactCheckouts, db_index=True)
+    log_excerpt = lookup_fk(LogExcerptLookup)
+    command = lookup_fk(CommandLookup)
+    comment = lookup_fk(CommentLookup)
+    status = lookup_fk(StatusLookup)
+    is_dummy = models.BooleanField(blank=True, null=True)
+    kci_id = models.TextField()
+
+    class Meta:
+        db_table = "fact_builds"
+        # Avoid the extra text_pattern_ops index Django adds for unique=True.
+        constraints = [
+            models.UniqueConstraint(fields=["kci_id"], name="fact_builds_kci_id"),
+        ]
+        indexes = [
+            models.Index(fields=["start_time"], name="fact_builds_start_time"),
+            models.Index(
+                fields=["origin", "start_time"], name="fact_builds_origin_start"
+            ),
+            models.Index(fields=["field_timestamp"], name="fact_builds__timestamp"),
+        ]
+
+
+class BuildDetails(models.Model):
+    """Files and URLs read on demand for a single build."""
+
+    build = models.OneToOneField(
+        FactBuilds, primary_key=True, on_delete=models.CASCADE, related_name="details"
+    )
+    input_files = models.JSONField(blank=True, null=True)
+    output_files = models.JSONField(blank=True, null=True)
+    log_url = models.TextField(blank=True, null=True)
+    config_url = models.TextField(blank=True, null=True)
+
+    class Meta:
+        db_table = "build_details"
 
 
 class Builds(models.Model):

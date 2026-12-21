@@ -1,12 +1,15 @@
 from datetime import datetime
 from typing import Any, Literal, Optional
 
+from django.conf import settings
 from django.db import connection, connections
 
 from kernelCI_app.cache import get_query_cache, set_query_cache
+from kernelCI_app.constants.general import UNKNOWN_STRING
 from kernelCI_app.helpers.database import dict_fetchall
 from kernelCI_app.helpers.labFilter import lab_filter_sql
 from kernelCI_app.models import Issues
+from kernelCI_app.queries.build import build_status_source
 
 
 def _get_issue_version_clause(*, version: Optional[int]) -> str:
@@ -31,11 +34,33 @@ def _lab_clause(labs: Optional[set[str]], *, lab_id_column: str) -> tuple[str, d
     return f"AND {sql}", params
 
 
+def _issue_build_source(*, use_facts: bool) -> str:
+    if not use_facts:
+        return "builds"
+
+    # Scalar lookups let PostgreSQL filter by incident before fetching details
+    # and skip columns unused by the caller. A build without an origin is a stub.
+    return """(
+        SELECT b.kci_id AS id, b.lab_id, b.start_time, b.duration,
+               fc.kci_id AS checkout_id,
+               (SELECT log_url FROM build_details WHERE build_id = b.id) AS log_url,
+               (SELECT value FROM lookup_misc WHERE id = b.misc_id) AS misc,
+               (SELECT value FROM lookup_architecture WHERE id = b.architecture_id) AS architecture,
+               (SELECT value FROM lookup_config_name WHERE id = b.config_name_id) AS config_name,
+               (SELECT value FROM lookup_status WHERE id = b.status_id) AS status,
+               (SELECT value FROM lookup_compiler WHERE id = b.compiler_id) AS compiler
+        FROM fact_builds b
+        LEFT JOIN fact_checkouts fc ON fc.id = b.checkout_id
+        WHERE b.origin_id IS NOT NULL
+    )"""
+
+
 def get_issue_builds(
     *, issue_id: str, version: Optional[int], labs: Optional[set[str]] = None
 ) -> list[dict]:
     version_clause = _get_issue_version_clause(version=version)
 
+    source = _issue_build_source(use_facts=settings.USE_FACT_ISSUE_BUILDS)
     lab_sql, lab_params = _lab_clause(labs, lab_id_column="B.lab_id")
     params = {
         "issue_id": issue_id,
@@ -59,7 +84,7 @@ def get_issue_builds(
             C.GIT_REPOSITORY_URL
         FROM
             INCIDENTS INC
-            INNER JOIN BUILDS B ON (INC.BUILD_ID = B.ID)
+            INNER JOIN {source} B ON (INC.BUILD_ID = B.ID)
             LEFT JOIN CHECKOUTS C ON (B.CHECKOUT_ID = C.ID)
         WHERE
             INC.ISSUE_ID = %(issue_id)s
@@ -77,6 +102,7 @@ def get_issue_tests(
 ) -> list[dict]:
     version_clause = _get_issue_version_clause(version=version)
 
+    source = _issue_build_source(use_facts=settings.USE_FACT_ISSUE_TESTS)
     lab_sql, lab_params = _lab_clause(labs, lab_id_column="T.lab_id")
     params = {
         "issue_id": issue_id,
@@ -102,7 +128,7 @@ def get_issue_tests(
             INCIDENTS INC
             LEFT JOIN TESTS T ON (INC.TEST_ID = T.ID)
             LEFT JOIN LABS TL ON (T.LAB_ID = TL.ID)
-            LEFT JOIN BUILDS B ON (T.BUILD_ID = B.ID)
+            LEFT JOIN {source} B ON (T.BUILD_ID = B.ID)
             LEFT JOIN CHECKOUTS C ON (B.CHECKOUT_ID = C.ID)
         WHERE
             (
@@ -134,12 +160,34 @@ def get_issue_listing_data(
     )
     test_sql, _ = lab_filter_sql(labs, lab_id_column="t.lab_id", param="issue_labs")
     lab_sql = ""
-    if build_sql:
+    use_facts = settings.USE_FACT_ISSUE_LISTING
+    source = _issue_build_source(use_facts=use_facts)
+    if use_facts and labs and UNKNOWN_STRING in labs:
+        # Unknown matches NULL lab IDs, which can cover most builds. Probe
+        # the incident's build and test by ID instead of scanning all facts.
+        lab_sql = f"""
+        AND EXISTS (
+            SELECT 1 FROM incidents inc
+            WHERE inc.issue_id = i.id
+              AND inc.issue_version = i.version
+              AND (
+                  EXISTS (
+                      SELECT 1 FROM {source} b
+                      WHERE b.id = inc.build_id AND {build_sql}
+                  )
+                  OR EXISTS (
+                      SELECT 1 FROM tests t
+                      WHERE t.id = inc.test_id AND {test_sql}
+                  )
+              )
+        )
+        """
+    elif build_sql:
         lab_sql = f"""
         AND (
             EXISTS (
                 SELECT 1 FROM incidents inc_b
-                JOIN builds b ON b.id = inc_b.build_id
+                JOIN {source} b ON b.id = inc_b.build_id
                 WHERE inc_b.issue_id = i.id
                   AND inc_b.issue_version = i.version
                   AND {build_sql}
@@ -163,7 +211,7 @@ def get_issue_listing_data(
         "end_date": int(end_date.timestamp()),
         "issue_labs": sorted(labs or []),
     }
-    cache_key = "issueList"
+    cache_key = "issueList-facts" if use_facts else "issueList"
 
     rows = get_query_cache(key=cache_key, params=cache_params)
     if rows is not None:
@@ -239,20 +287,20 @@ def get_issue_details(*, issue_id: str, version: int) -> Optional[dict]:
 def get_build_issues(*, build_id: str) -> list[dict]:
     """Retrieves the issues of a given build through a build_id"""
 
-    query = """
+    source = build_status_source(use_facts=settings.USE_FACT_BUILD_ISSUES)
+    query = f"""
         SELECT
             incidents.id,
             issues.id,
             issues.version,
             issues.comment,
             issues.report_url,
-            builds.status AS status
+            b.status
         FROM incidents
         JOIN issues
             ON incidents.issue_id = issues.id
             AND incidents.issue_version = issues.version
-        JOIN builds
-            ON incidents.build_id = builds.id
+        JOIN {source} b ON incidents.build_id = b.id
         WHERE incidents.build_id = %s
         """
     with connection.cursor() as cursor:
@@ -309,10 +357,14 @@ def get_issue_seen_data(
     cache_key = f"issue_{mode}_seen"
     if group_by == "tree":
         cache_key = f"{cache_key}_per_tree"
+    use_facts = settings.USE_FACT_ISSUE_SEEN
+    if use_facts:
+        cache_key = f"{cache_key}_facts"
     params = {"issue_id_list": issue_id_list}
     records = get_query_cache(key=cache_key, params=params)
 
     if records is None:
+        source = _issue_build_source(use_facts=use_facts)
         if group_by == "tree":
             query = f"""
                 SELECT DISTINCT ON (
@@ -335,7 +387,7 @@ def get_issue_seen_data(
                 FROM
                     incidents IC
                 LEFT JOIN tests T ON IC.test_id = T.id
-                LEFT JOIN builds B ON (
+                LEFT JOIN {source} B ON (
                     IC.build_id = B.id
                     OR T.build_id = B.id
                 )
@@ -351,7 +403,8 @@ def get_issue_seen_data(
                     C.git_repository_branch,
                     IC.issue_version {order_direction},
                     IC._timestamp {order_direction},
-                    C.start_time {order_direction} NULLS LAST
+                    C.start_time {order_direction} NULLS LAST,
+                    IC.id, C.id
             """
         else:
             query = f"""
@@ -387,14 +440,15 @@ def get_issue_seen_data(
                         AND IC.issue_version = B.issue_version
                         AND IC._timestamp IS NOT DISTINCT FROM B._timestamp
                     LEFT JOIN tests T ON IC.test_id = T.id
-                    LEFT JOIN builds BLD ON (
+                    LEFT JOIN {source} BLD ON (
                         IC.build_id = BLD.id
                         OR T.build_id = BLD.id
                     )
                     LEFT JOIN checkouts C ON BLD.checkout_id = C.id
                 ORDER BY
                     IC.issue_id,
-                    C.start_time {order_direction} NULLS LAST
+                    C.start_time {order_direction} NULLS LAST,
+                    IC.id, C.id
             """
 
         with connection.cursor() as cursor:
@@ -465,7 +519,8 @@ def get_issue_first_good_checkouts(
         "last_seens": [entry["last_seen"] for entry in last_seen_trees],
     }
 
-    query = """
+    source = _issue_build_source(use_facts=settings.USE_FACT_ISSUE_FIRST_GOOD_CHECKOUTS)
+    query = f"""
         WITH last_seen_trees AS (
             SELECT *
             FROM unnest(
@@ -512,7 +567,7 @@ def get_issue_first_good_checkouts(
                         SELECT 1
                         FROM incidents IC
                         LEFT JOIN tests T ON IC.test_id = T.id
-                        LEFT JOIN builds B ON (
+                        LEFT JOIN {source} B ON (
                             IC.build_id = B.id
                             OR T.build_id = B.id
                         )
@@ -520,7 +575,7 @@ def get_issue_first_good_checkouts(
                             IC.issue_id = ls.issue_id
                             AND B.checkout_id = C.id
                     )
-                ORDER BY C.start_time ASC
+                ORDER BY C.start_time ASC, C.id
                 LIMIT 1
             ) good
     """
@@ -545,13 +600,15 @@ def get_issue_next_checkout_data(*, issue_id_list: list[str]) -> list[dict]:
     if not issue_id_list:
         return []
 
-    cache_key = "issue_next_checkout"
+    use_facts = settings.USE_FACT_ISSUE_NEXT_CHECKOUT
+    cache_key = "issue_next_checkout-facts" if use_facts else "issue_next_checkout"
     params = {"issue_id_list": issue_id_list}
     records = get_query_cache(key=cache_key, params=params)
     if records is not None:
         return records
 
-    query = """
+    source = _issue_build_source(use_facts=use_facts)
+    query = f"""
         WITH bounds AS MATERIALIZED (
             SELECT DISTINCT ON (IC.issue_id)
                 IC.issue_id,
@@ -582,14 +639,15 @@ def get_issue_next_checkout_data(*, issue_id_list: list[str]) -> list[dict]:
                     AND IC.issue_version = B.issue_version
                     AND IC._timestamp IS NOT DISTINCT FROM B._timestamp
                 LEFT JOIN tests T ON IC.test_id = T.id
-                LEFT JOIN builds BLD ON (
+                LEFT JOIN {source} BLD ON (
                     IC.build_id = BLD.id
                     OR T.build_id = BLD.id
                 )
                 LEFT JOIN checkouts C ON BLD.checkout_id = C.id
             ORDER BY
                 IC.issue_id,
-                C.start_time DESC NULLS LAST
+                C.start_time DESC NULLS LAST,
+                C.id ASC
         )
         SELECT
             LS.issue_id,
@@ -681,6 +739,7 @@ def get_issue_trees_data(
 
     # The query starts from the issues table in order to differentiate
     # between "issue doesn't exist" and "issue has no incidents"
+    source = _issue_build_source(use_facts=settings.USE_FACT_ISSUE_TREES)
     query = f"""
         SELECT DISTINCT
             ON (
@@ -702,13 +761,16 @@ def get_issue_trees_data(
             ISSUES I
             LEFT JOIN INCIDENTS IC ON (IC.ISSUE_ID, IC.ISSUE_VERSION) = (I.ID, I.VERSION)
             LEFT JOIN TESTS T ON IC.TEST_ID = T.ID
-            LEFT JOIN BUILDS B ON (
+            LEFT JOIN {source} B ON (
                 IC.BUILD_ID = B.ID
                 OR T.BUILD_ID = B.ID
             )
             LEFT JOIN CHECKOUTS C ON B.CHECKOUT_ID = C.ID
         WHERE
             (I.ID, I.VERSION) {comparison} ({tuple_str})
+        ORDER BY
+            C.TREE_NAME, C.GIT_REPOSITORY_URL, C.GIT_REPOSITORY_BRANCH,
+            I.ID, I.VERSION, C.ID
         """
 
     with connections["default"].cursor() as cursor:

@@ -1,5 +1,7 @@
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from kernelCI_app.queries.notifications import (
     get_checkout_summary_data,
     get_issues_summary_data,
@@ -184,6 +186,10 @@ class TestGetCheckoutSummaryData:
 
 
 class TestKcidbTestsResults:
+    @pytest.fixture(autouse=True)
+    def use_builds(self, settings):
+        settings.USE_FACT_BUILD_HISTORY = False
+
     @patch("kernelCI_app.queries.notifications.dict_fetchall")
     @patch("kernelCI_app.queries.notifications.connection")
     def test_kcidb_tests_results_success(self, mock_connection, mock_dict_fetchall):
