@@ -8,7 +8,6 @@
 
 volumes:
     backend-data:
-    cron-metrics:
     static-data:
     dashboard-db-data:
 
@@ -63,11 +62,8 @@ services:
         env_file: .env
         environment:
             - DASHBOARD_VERSION=${DASHBOARD_VERSION:-unknown}
-            - SKIP_CRONJOBS=true
-            - PROMETHEUS_CRON_MULTIPROC_DIR=/metrics/cron
         volumes:
             - backend-data:${BACKEND_VOLUME_DIR:-/volume_data}
-            - cron-metrics:/metrics/cron:ro
         restart: always
         mem_limit: 3g
         networks:
@@ -83,37 +79,6 @@ services:
             interval: 10s
             timeout: 5s
             retries: 5
-            start_period: 60s
-
-    cron:
-        image: ${IMAGE_REGISTRY:-ghcr.io}/${IMAGE_OWNER:-kernelci}/${IMAGE_REPOSITORY:-dashboard}/dashboard-backend:${IMAGE_TAG:-latest}
-        entrypoint: "./utils/docker/backend_entrypoint.sh"
-        command:
-            - crond
-            - -f
-            - -L
-            - /proc/1/fd/1
-        env_file: .env
-        environment:
-            - SKIP_DB_SETUP=true
-            - PROMETHEUS_METRICS_ENABLED=false
-            - PROMETHEUS_MULTIPROC_DIR=/metrics/cron
-        volumes:
-            - backend-data:${BACKEND_VOLUME_DIR:-/volume_data}
-            - cron-metrics:/metrics/cron
-        restart: always
-        mem_limit: 3g
-        networks:
-            - private
-            - public
-        depends_on:
-            backend:
-                condition: service_healthy
-        healthcheck:
-            test: ["CMD", "pidof", "crond"]
-            interval: 30s
-            timeout: 5s
-            retries: 3
             start_period: 60s
 
     dashboard:
