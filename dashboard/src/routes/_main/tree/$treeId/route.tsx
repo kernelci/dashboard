@@ -9,6 +9,7 @@ import {
   zDiffFilter,
   zOrigin,
 } from '@/types/general';
+import { zLogId } from '@/types/commonDetails';
 
 import {
   DEFAULT_TREE_INFO,
@@ -33,6 +34,7 @@ export const treeDetailsSearchSchema = z.object({
   treeInfo: zTreeInformation,
   currentPageTab: zPossibleTabValidator,
   tableFilter: zTableFilterInfoValidator,
+  logId: zLogId,
 } satisfies SearchSchema);
 
 export const Route = createFileRoute('/_main/tree/$treeId')({

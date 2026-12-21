@@ -437,6 +437,7 @@ const LabDetails = (): JSX.Element => {
         search: previous => ({
           ...previous,
           currentPageTab: zPossibleTabValidator.parse(value),
+          logId: undefined,
         }),
         state: s => s,
       });

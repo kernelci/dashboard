@@ -89,6 +89,7 @@ const TreeDetailsTab = ({
             ...previousParams,
             currentPageTab: validatedValue,
             tableSort: undefined,
+            logId: undefined,
           };
         },
         state: s => s,

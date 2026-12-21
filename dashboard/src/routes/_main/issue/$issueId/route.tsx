@@ -7,6 +7,7 @@ import {
   zTableFilterInfoValidator,
 } from '@/types/tree/TreeDetails';
 import { DEFAULT_ORIGIN, type SearchSchema } from '@/types/general';
+import { zLogId } from '@/types/commonDetails';
 
 export const issueDetailsDefaultValues = {
   origin: DEFAULT_ORIGIN,
@@ -17,6 +18,7 @@ export const issueDetailsDefaultValues = {
 export const issueDetailsSearchSchema = z.object({
   tableFilter: zTableFilterInfoValidator,
   issueVersion: z.number().optional(),
+  logId: zLogId,
 } satisfies SearchSchema);
 
 export const Route = createFileRoute('/_main/issue/$issueId')({

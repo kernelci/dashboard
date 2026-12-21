@@ -165,6 +165,7 @@ const generalMinifiedParams: Record<SearchParamsKeys, string> = {
   endTimestampInSeconds: 'et',
   issueVersion: 'iv',
   logOpen: 'l',
+  logId: 'lid',
   treeName: 't',
   gitRepositoryUrl: 'gu',
   gitBranch: 'gb',
