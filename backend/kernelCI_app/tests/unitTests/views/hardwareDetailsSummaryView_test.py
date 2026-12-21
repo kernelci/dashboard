@@ -5,6 +5,7 @@ from unittest.mock import patch
 from django.test import SimpleTestCase
 from rest_framework.test import APIRequestFactory
 
+from kernelCI_app.constants.localization import ClientStrings
 from kernelCI_app.views.hardwareDetailsSummaryView import HardwareDetailsSummary
 
 SUMMARY_ROW = {
@@ -142,3 +143,41 @@ class TestHardwareDetailsSummarySkipTwinQuery(SimpleTestCase):
         for name, body in cases.items():
             with self.subTest(name):
                 self._assert_query_count(body, 2)
+
+
+class TestHardwareDetailsSummaryInvalidBody(SimpleTestCase):
+    def setUp(self):
+        self.factory = APIRequestFactory()
+
+    def _post(self, body):
+        request = self.factory.post(
+            "/hardware/test_hardware/summary",
+            data=json.dumps(body),
+            content_type="application/json",
+        )
+        return HardwareDetailsSummary().post(request, hardware_id="test_hardware")
+
+    def test_invalid_json_body(self):
+        request = self.factory.post(
+            "/hardware/test_hardware/summary",
+            data="not json",
+            content_type="application/json",
+        )
+
+        response = HardwareDetailsSummary().post(request, hardware_id="test_hardware")
+
+        self.assertEqual(response.status_code, HTTPStatus.BAD_REQUEST)
+        self.assertEqual(response.data, {"error": ClientStrings.INVALID_JSON_BODY})
+
+    def test_invalid_timestamp_keeps_exception_detail(self):
+        response = self._post({**BODY, "startTimestampInSeconds": "invalid"})
+
+        self.assertEqual(response.status_code, HTTPStatus.BAD_REQUEST)
+        self.assertEqual(response.data["error"], ClientStrings.INVALID_TIMESTAMP)
+        self.assertIn("exception", response.data)
+
+    def test_invalid_body_schema(self):
+        response = self._post({"origin": "maestro"})
+
+        self.assertEqual(response.status_code, HTTPStatus.BAD_REQUEST)
+        self.assertIsInstance(response.data, str)
