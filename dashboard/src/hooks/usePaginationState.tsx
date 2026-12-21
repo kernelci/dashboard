@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import type { Updater, PaginationState } from '@tanstack/react-table';
 import { useNavigate, useSearch } from '@tanstack/react-router';
@@ -40,9 +40,16 @@ export const pageIndexFromSearch = (page: unknown): number => {
 export const listingPageFromIndex = (pageIndex: number): number | undefined =>
   pageIndex > 0 ? pageIndex + 1 : undefined;
 
+export const clampPageIndex = (
+  pageIndex: number,
+  rowCount: number,
+  pageSize: number,
+): number => Math.min(pageIndex, Math.ceil(rowCount / pageSize) - 1);
+
 export const usePaginationState = (
   selectedTable: TableKeys,
   defaultValue?: number,
+  rowCount?: number,
 ): {
   pagination: PaginationState;
   paginationUpdater: (updater: Updater<PaginationState>) => void;
@@ -74,10 +81,30 @@ export const usePaginationState = (
   const urlPageIndex = persistPage
     ? pageIndexFromSearch('page' in search ? search.page : undefined)
     : pagination.pageIndex;
+  const pageIndex =
+    persistPage && rowCount
+      ? clampPageIndex(urlPageIndex, rowCount, pagination.pageSize)
+      : urlPageIndex;
   const paginationState: PaginationState = {
-    pageIndex: urlPageIndex,
+    pageIndex,
     pageSize: pagination.pageSize,
   };
+
+  useEffect(() => {
+    if (!persistPage || !rowCount || pageIndex === urlPageIndex) {
+      return;
+    }
+
+    void navigate({
+      to: '.',
+      search: prev => ({
+        ...prev,
+        page: listingPageFromIndex(pageIndex),
+      }),
+      state: s => s,
+      replace: true,
+    });
+  }, [navigate, pageIndex, persistPage, rowCount, urlPageIndex]);
 
   const paginationUpdater = (updater: Updater<PaginationState>): void => {
     if (!persistPage) {

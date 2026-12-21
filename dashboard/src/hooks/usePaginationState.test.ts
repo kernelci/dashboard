@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  clampPageIndex,
   listingPageFromIndex,
   pageIndexFromSearch,
 } from './usePaginationState';
@@ -22,5 +23,15 @@ describe('listingPageFromIndex', () => {
   it('omits page 1 and writes later pages as 1-based', () => {
     expect(listingPageFromIndex(0)).toBeUndefined();
     expect(listingPageFromIndex(1)).toBe(2);
+  });
+});
+
+describe('clampPageIndex', () => {
+  it('keeps a page that still has rows', () => {
+    expect(clampPageIndex(1, 2, 1)).toBe(1);
+  });
+
+  it('moves a page past the end to the last page', () => {
+    expect(clampPageIndex(2, 2, 1)).toBe(1);
   });
 });

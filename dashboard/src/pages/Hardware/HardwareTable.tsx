@@ -460,6 +460,7 @@ export function HardwareTable({
   const { pagination, paginationUpdater } = usePaginationState(
     'hardwareListing',
     listingSize,
+    treeTableRows.length,
   );
 
   const columns = useMemo(

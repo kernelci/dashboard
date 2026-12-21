@@ -236,6 +236,7 @@ export const IssueTable = ({
   const { pagination, paginationUpdater } = usePaginationState(
     'issueListing',
     listingSize,
+    issueListing?.issues.length,
   );
 
   const issueTableRows = useMemo((): IssueListingTableItem[] => {
