@@ -110,6 +110,7 @@ const IssueListingFilter = ({
         return {
           ...previousSearch,
           diffFilter: cleanedFilter,
+          page: undefined,
         };
       },
       state: s => s,

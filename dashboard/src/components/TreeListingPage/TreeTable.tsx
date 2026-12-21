@@ -288,6 +288,7 @@ export function TreeTable({
     onColumnFiltersChange: setColumnFilters,
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
+    autoResetPageIndex: false,
     onPaginationChange: paginationUpdater,
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
@@ -349,7 +350,7 @@ export function TreeTable({
   const navigateWithPageSize = useCallback(
     (pageSize: number) => {
       navigate({
-        search: prev => ({ ...prev, listingSize: pageSize }),
+        search: prev => ({ ...prev, listingSize: pageSize, page: undefined }),
         state: s => s,
       });
     },

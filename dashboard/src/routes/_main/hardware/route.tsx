@@ -10,6 +10,7 @@ import {
   makeZIntervalInDays,
   zDiffFilter,
   zListingSize,
+  zPage,
   type SearchSchema,
 } from '@/types/general';
 import {
@@ -29,6 +30,7 @@ const zHardwareSchema = z.object({
   intervalInDays: makeZIntervalInDays(defaultValues.intervalInDays),
   hardwareSearch: z.string().catch(''),
   listingSize: zListingSize,
+  page: zPage,
   registryFilter: zRegistryFilter,
   treeName: z.optional(z.string()),
   gitRepositoryUrl: z.optional(z.string()),

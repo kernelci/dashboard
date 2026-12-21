@@ -123,6 +123,7 @@ const HardwareListingPage = ({
           gitBranch: nextSelection.gitBranch,
           gitCommitHash: nextSelection.gitCommitHash,
           ...(clearHardwareSearch ? { hardwareSearch: '' } : {}),
+          page: undefined,
         }),
         state: s => s,
         replace: options?.replace,
@@ -314,6 +315,7 @@ const HardwareListingPage = ({
         gitRepositoryUrl: undefined,
         gitBranch: undefined,
         gitCommitHash: undefined,
+        page: undefined,
       }),
       state: s => s,
     });

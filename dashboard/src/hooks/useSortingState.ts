@@ -128,6 +128,7 @@ export const useSortingState = (
               sortKey,
               toUrlValue(nextSorting, defaultSorting),
             ),
+            page: undefined,
           };
         },
         state: s => s,

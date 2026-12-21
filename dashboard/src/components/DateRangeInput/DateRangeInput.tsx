@@ -95,7 +95,11 @@ const DateRangeInput = (): JSX.Element => {
       }
       setErrorField(null);
       navigate({
-        search: prev => ({ ...prev, startTimestampInSeconds: newStartTs }),
+        search: prev => ({
+          ...prev,
+          startTimestampInSeconds: newStartTs,
+          page: undefined,
+        }),
       });
     },
     [navigate, endTs, triggerError],
@@ -117,7 +121,11 @@ const DateRangeInput = (): JSX.Element => {
       }
       setErrorField(null);
       navigate({
-        search: prev => ({ ...prev, endTimestampInSeconds: newEndTs }),
+        search: prev => ({
+          ...prev,
+          endTimestampInSeconds: newEndTs,
+          page: undefined,
+        }),
       });
     },
     [navigate, startTs, todayTs, triggerError],
