@@ -284,6 +284,21 @@ export function BootsTable({
 
   const { currentLogId, setLog } = useOpenLogId();
 
+  const prePaginationRows = table.getPrePaginationRowModel().rows;
+  useEffect(() => {
+    if (table.getColumn('status')?.getFilterValue() !== filter) {
+      return;
+    }
+    const index = prePaginationRows.findIndex(
+      row => row.original.id === currentLogId,
+    );
+    const { pageIndex, pageSize } = table.getState().pagination;
+    const page = Math.floor(index / pageSize);
+    if (index !== -1 && page !== pageIndex) {
+      table.setPageIndex(page);
+    }
+  }, [currentLogId, filter, prePaginationRows, table]);
+
   const currentLog = useMemo(() => {
     const index = sortedItems.findIndex(item => item.id === currentLogId);
     return index === -1 ? undefined : index;
