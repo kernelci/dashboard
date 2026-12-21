@@ -8,32 +8,22 @@ import type { AccordionItemBuilds } from '@/types/tree/TreeDetails';
 
 type StatusGroups = 'success' | 'failed' | 'inconclusive';
 
-type GroupStatusCount = {
-  doneCount?: number;
-  missCount?: number;
-  skipCount?: number;
-  errorCount?: number;
-  failCount?: number;
-  passCount?: number;
-  nullCount?: number;
-};
-
 export type GroupedStatus = {
   successCount: number;
   inconclusiveCount: number;
   failedCount: number;
 };
 
-export function groupStatus(counts: GroupStatusCount): GroupedStatus {
+export function groupStatus(counts: StatusCount = {}): GroupedStatus {
   return {
-    successCount: counts.passCount ?? 0,
-    failedCount: counts.failCount ?? 0,
+    successCount: counts.PASS ?? 0,
+    failedCount: counts.FAIL ?? 0,
     inconclusiveCount:
-      (counts.doneCount ?? 0) +
-      (counts.errorCount ?? 0) +
-      (counts.missCount ?? 0) +
-      (counts.skipCount ?? 0) +
-      (counts.nullCount ?? 0),
+      (counts.DONE ?? 0) +
+      (counts.ERROR ?? 0) +
+      (counts.MISS ?? 0) +
+      (counts.SKIP ?? 0) +
+      (counts.NULL ?? 0),
   };
 }
 
@@ -60,9 +50,7 @@ export const getStatusGroup = (status: Status): StatusGroups => {
   return 'inconclusive';
 };
 
-type FlexibleStatus = RequiredStatusCount | GroupStatusCount | StatusCount;
-
-export function sumStatus(status: FlexibleStatus): number {
+export function sumStatus(status: StatusCount): number {
   return Object.values(status).reduce(
     (accumulator: number, current) => accumulator + (current ?? 0),
     0,
@@ -86,15 +74,7 @@ export const statusCountToRequiredStatusCount = (
 export const statusCountToShortStatusCount = (
   statusCount: StatusCount,
 ): ShortStatusCount => {
-  const groupedStatus = groupStatus({
-    passCount: statusCount.PASS,
-    failCount: statusCount.FAIL,
-    missCount: statusCount.MISS,
-    skipCount: statusCount.SKIP,
-    errorCount: statusCount.ERROR,
-    nullCount: statusCount.NULL,
-    doneCount: statusCount.DONE,
-  });
+  const groupedStatus = groupStatus(statusCount);
 
   return {
     PASS: groupedStatus.successCount,

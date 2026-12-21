@@ -60,15 +60,7 @@ export const sanitizeArchs = (
     return [];
   }
   return Object.entries(archs).map(([key, value]) => {
-    const { successCount, failedCount, inconclusiveCount } = groupStatus({
-      doneCount: value.DONE,
-      errorCount: value.ERROR,
-      failCount: value.FAIL,
-      missCount: value.MISS,
-      passCount: value.PASS,
-      skipCount: value.SKIP,
-      nullCount: value.NULL,
-    });
+    const { successCount, failedCount, inconclusiveCount } = groupStatus(value);
 
     return {
       arch: {
@@ -90,15 +82,7 @@ export const sanitizeConfigs = (
   }
 
   return Object.entries(configs).map(([key, value]) => {
-    const { successCount, failedCount, inconclusiveCount } = groupStatus({
-      doneCount: value.DONE,
-      errorCount: value.ERROR,
-      failCount: value.FAIL,
-      missCount: value.MISS,
-      passCount: value.PASS,
-      skipCount: value.SKIP,
-      nullCount: value.NULL,
-    });
+    const { successCount, failedCount, inconclusiveCount } = groupStatus(value);
 
     return {
       text: key,

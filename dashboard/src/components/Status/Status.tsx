@@ -35,13 +35,13 @@ export const GroupedTestStatus = ({
   const { successCount, inconclusiveCount, failedCount } =
     preCalculatedGroupedStatus ??
     groupStatus({
-      doneCount: done,
-      errorCount: error,
-      failCount: fail,
-      missCount: miss,
-      passCount: pass,
-      skipCount: skip,
-      nullCount: nullStatus,
+      DONE: done,
+      ERROR: error,
+      FAIL: fail,
+      MISS: miss,
+      PASS: pass,
+      SKIP: skip,
+      NULL: nullStatus,
     });
   return (
     <div className="flex flex-row gap-1">
