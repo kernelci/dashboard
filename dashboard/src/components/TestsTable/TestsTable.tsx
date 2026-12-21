@@ -325,28 +325,27 @@ export function TestsTable({
   }, [groupHeaders, sorting, pathColumnWidth]);
 
   const modelRows = table.getRowModel().rows;
+  // Expanded rows already list their children; walk the roots so each leaf,
+  // even under a collapsed group, is indexed once.
+  const rootRows = table.getPreExpandedRowModel().rows;
 
   const { leafRows, leafIndexById } = useMemo(() => {
     const leaves: Row<UnifiedTestRow>[] = [];
     const indexById = new Map<string, number>();
-    // Collapsed groups stay out of the flat row model. Walk them so a
-    // shared log link still opens after reload.
     const visit = (rows: Row<UnifiedTestRow>[]): void => {
       for (const row of rows) {
         if (row.original.kind === 'leaf') {
           indexById.set(row.original.id, leaves.length);
           leaves.push(row);
-          continue;
-        }
-        if (row.subRows.length > 0) {
+        } else {
           visit(row.subRows);
         }
       }
     };
-    visit(modelRows);
+    visit(rootRows);
 
     return { leafRows: leaves, leafIndexById: indexById };
-  }, [modelRows]);
+  }, [rootRows]);
 
   const parentRef = useRef<HTMLDivElement>(null);
   const virtualizer = useVirtualizer({
