@@ -101,7 +101,7 @@ SUCCESS_EXPECTED_RESPONSE: dict = {
 }
 
 ERROR_EXPECTED_RESPONSE: dict = {
-    "expected_status": HTTPStatus.OK,
+    "expected_status": HTTPStatus.NOT_FOUND,
     "has_error": True,
     "check_emptiness": False,
 }

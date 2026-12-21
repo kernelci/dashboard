@@ -149,8 +149,13 @@ class IssueView(APIView):
         )
 
         if len(issue_records) == 0:
-            return create_api_error_response(
-                error_message=ClientStrings.NO_ISSUE_FOUND, status_code=HTTPStatus.OK
+            return Response(
+                {
+                    "issues": [],
+                    "extras": {},
+                    "filters": {"origins": [], "culprits": [], "categories": []},
+                },
+                status=HTTPStatus.OK,
             )
 
         filtered_records = self._filter_records(issue_records=issue_records)

@@ -12,10 +12,9 @@ from kernelCI_app.constants.general import (
     DEFAULT_ORIGIN,
     MAESTRO_DUMMY_BUILD_PREFIX,
 )
-from kernelCI_app.constants.localization import ClientStrings
 from kernelCI_app.helpers.commonDetails import PossibleTabs
 from kernelCI_app.helpers.discordWebhook import send_discord_notification
-from kernelCI_app.helpers.errorHandling import create_api_error_response
+from kernelCI_app.helpers.errorHandling import missing_tree
 from kernelCI_app.helpers.filters import FilterParams
 from kernelCI_app.helpers.hardwareDetails import generate_test_summary_typed
 from kernelCI_app.helpers.logger import create_endpoint_notification, out
@@ -46,7 +45,6 @@ from kernelCI_app.queries.tree import (
     get_tree_details_builds,
     get_tree_details_data,
     get_tree_details_rollup,
-    get_tree_not_found,
 )
 from kernelCI_app.typeModels.commonDetails import (
     BaseBuildSummary,
@@ -66,7 +64,6 @@ from kernelCI_app.typeModels.issues import IssueDict
 from kernelCI_app.typeModels.treeDetails import (
     DirectTreeQueryParameters,
     SummaryResponse,
-    SummaryResponseOrError,
     TreeCommon,
     TreeQueryParameters,
 )
@@ -75,6 +72,8 @@ from kernelCI_app.viewCommon import create_details_build_summary
 
 
 class BaseTreeDetailsSummary(APIView):
+    has_missing_resource = True
+
     def __init__(self):
         self.filters = None
 
@@ -304,51 +303,41 @@ class BaseTreeDetailsSummary(APIView):
         rollup_rows = get_tree_details_rollup(**query_params)
 
         if not builds_rows and not rollup_rows:
-            not_found = get_tree_not_found(
+            missing = missing_tree(
                 origin=origin_param,
                 tree_name=tree_name,
                 git_branch=git_branch_param,
                 commit_hash=commit_hash,
                 git_url=git_url_param,
             )
-            if not_found is not None:
-                return Response(not_found.model_dump(), status=HTTPStatus.OK)
-            return create_api_error_response(
-                error_message=ClientStrings.TREE_NO_RESULTS,
-                status_code=HTTPStatus.OK,
-            )
+            if missing is not None:
+                return missing
 
-        if not builds_rows:
+        if not builds_rows and rollup_rows:
             notification = create_endpoint_notification(
                 message="Found checkout without builds",
                 request=request,
             )
             send_discord_notification(content=notification)
-            return create_api_error_response(
-                error_message=ClientStrings.TREE_BUILDS_NO_RESULTS,
-                status_code=HTTPStatus.OK,
-            )
 
-        self._sanitize_builds_rows(builds_rows)
+        self._sanitize_builds_rows(builds_rows or [])
 
         should_fallback_to_legacy = self._should_fallback_to_legacy_tests()
 
         # We only use the rollup rows if they exist and we have no other constraints
         if rollup_rows and not should_fallback_to_legacy:
             self._sanitize_rollup_rows(rollup_rows)
-        else:
-            if should_fallback_to_legacy:
-                out(
-                    f"Path filter detected for commit {commit_hash} "
-                    f"(origin={origin_param}, tree={tree_name}, git_url={git_url_param}), "
-                    "falling back to legacy query for accurate test/boot summary"
-                )
-            else:
-                out(
-                    f"Rollup data empty for commit {commit_hash} "
-                    f"(origin={origin_param}, tree={tree_name}, git_url={git_url_param}), "
-                    f"falling back to legacy query"
-                )
+        elif builds_rows:
+            reason = (
+                "Path filter detected"
+                if should_fallback_to_legacy
+                else "Rollup data empty"
+            )
+            out(
+                f"{reason} for commit {commit_hash} "
+                f"(origin={origin_param}, tree={tree_name}, git_url={git_url_param}), "
+                "falling back to legacy query"
+            )
             legacy_rows = get_tree_details_data(
                 origin_param=origin_param,
                 git_url_param=git_url_param,
@@ -439,7 +428,7 @@ class BaseTreeDetailsSummary(APIView):
 
 class TreeDetailsSummaryDirect(BaseTreeDetailsSummary):
     @extend_schema(
-        responses=SummaryResponseOrError,
+        responses=SummaryResponse,
         parameters=[
             COMMIT_HASH_PATH_PARAM,
             TREE_NAME_PATH_PARAM,
@@ -465,7 +454,7 @@ class TreeDetailsSummaryDirect(BaseTreeDetailsSummary):
 
 class TreeDetailsSummary(BaseTreeDetailsSummary):
     @extend_schema(
-        responses=SummaryResponseOrError,
+        responses=SummaryResponse,
         parameters=[COMMIT_HASH_PATH_PARAM, TreeQueryParameters],
         methods=["GET"],
     )

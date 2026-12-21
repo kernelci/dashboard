@@ -9,6 +9,16 @@ from kernelCI_app.helpers.labFilter import lab_filter_sql
 from kernelCI_app.models import Issues
 
 
+def issue_absence(issue_id: str, version: Optional[int] = None) -> Optional[str]:
+    """'issue' or 'version' when that parent is missing. None when it exists."""
+    rows = Issues.objects.filter(id=issue_id)
+    if not rows.exists():
+        return "issue"
+    if version is not None and not rows.filter(version=version).exists():
+        return "version"
+    return None
+
+
 def _get_issue_version_clause(*, version: Optional[int]) -> str:
     if version is None:
         version_clause = """

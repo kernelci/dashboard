@@ -71,6 +71,8 @@ const IssueSection = ({
     [data],
   );
 
+  const noIssues = status === 'success' && (data?.length ?? 0) === 0;
+
   return (
     <Section
       title={formatMessage({ id: 'global.issues' })}
@@ -79,7 +81,14 @@ const IssueSection = ({
         {
           infos: [
             {
-              children: (
+              children: noIssues ? (
+                <MemoizedSectionError
+                  isLoading={false}
+                  isEmpty
+                  emptyLabel="issue.noIssueFound"
+                  variant={variant}
+                />
+              ) : (
                 <QuerySwitcher
                   skeletonClassname="h-[100px]"
                   status={status}

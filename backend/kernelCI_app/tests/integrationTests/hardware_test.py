@@ -16,7 +16,7 @@ from kernelCI_app.utils import string_to_json
 
 
 @pytest.mark.parametrize(
-    "query, has_error_body",
+    "query, is_empty",
     [
         (
             HardwareQueryParamsDocumentationOnly(
@@ -46,7 +46,7 @@ from kernelCI_app.utils import string_to_json
     ],
 )
 def test_post_hardware_listing(
-    pytestconfig, query: HardwareQueryParamsDocumentationOnly, has_error_body: bool
+    pytestconfig, query: HardwareQueryParamsDocumentationOnly, is_empty: bool
 ) -> None:
     client = HardwareClient()
     response = client.get_hardware_listing(query=query)
@@ -56,10 +56,11 @@ def test_post_hardware_listing(
         response=response,
         content=content,
         status_code=HTTPStatus.OK,
-        should_error=has_error_body,
+        should_error=False,
     )
+    assert (content["hardware"] == []) == is_empty
 
-    if not has_error_body:
+    if not is_empty:
         hardware = content["hardware"]
         assert_has_fields_in_response_content(
             fields=hardware_listing_fields,

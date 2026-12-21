@@ -7,8 +7,9 @@ from pydantic import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from kernelCI_app.constants.localization import ClientStrings
-from kernelCI_app.helpers.errorHandling import create_api_error_response
+from kernelCI_app.helpers.errorHandling import (
+    missing_issue,
+)
 from kernelCI_app.helpers.filters import FilterParams
 from kernelCI_app.queries.issues import get_issue_tests
 from kernelCI_app.typeModels.commonOpenApiParameters import ISSUE_ID_PATH_PARAM
@@ -20,6 +21,8 @@ from kernelCI_app.typeModels.issueDetails import (
 
 
 class IssueDetailsTests(APIView):
+    has_missing_resource = True
+
     @extend_schema(
         parameters=[
             ISSUE_ID_PATH_PARAM,
@@ -37,6 +40,12 @@ class IssueDetailsTests(APIView):
         except ValidationError as e:
             return Response(data=e.json(), status=HTTPStatus.BAD_REQUEST)
 
+        missing = missing_issue(
+            issue_id=path_params.issue_id, version=query_params.version
+        )
+        if missing is not None:
+            return missing
+
         filters = FilterParams(_request)
         tests_data = get_issue_tests(
             issue_id=path_params.issue_id,
@@ -45,10 +54,7 @@ class IssueDetailsTests(APIView):
         )
 
         if not tests_data or len(tests_data) == 1 and tests_data[0].get("id") is None:
-            return create_api_error_response(
-                error_message=ClientStrings.ISSUE_TESTS_NOT_FOUND,
-                status_code=HTTPStatus.OK,
-            )
+            return Response([], status=HTTPStatus.OK)
 
         try:
             valid_response = IssueTestsResponse(tests_data)

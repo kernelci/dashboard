@@ -175,7 +175,12 @@ def test_list_by_timestamp(start_timestamp, end_timestamp, status_code, has_erro
     "issue_id, issue_version, status_code, has_error_body",
     [
         ("maestro:2ff8fe94f6d53f39321d4a37fe15801cedc93573", 1, HTTPStatus.OK, False),
-        ("maestro:2ff8fe94f6d53f39321d4a37fe15801cedc93573", 0, HTTPStatus.OK, True),
+        (
+            "maestro:2ff8fe94f6d53f39321d4a37fe15801cedc93573",
+            0,
+            HTTPStatus.NOT_FOUND,
+            True,
+        ),
         (
             "maestro:87244933628a2612f39e6096115454f1e8bb3e1c",
             None,
@@ -244,8 +249,18 @@ def test_extra_details(issues_list, status_code, has_error_body):
     "issue_id, issue_version, status_code, has_error_body",
     [
         ("maestro:ae160f6f27192c3527b2e88faba35d85d27c285f", 1, HTTPStatus.OK, False),
-        ("maestro:b9856de6a9d2099f438c8946f3ba192e046bda35", 1, HTTPStatus.OK, True),
-        ("maestro:b9856de6a9d2099f438c8946f3ba192e046bda35", None, HTTPStatus.OK, True),
+        (
+            "maestro:b9856de6a9d2099f438c8946f3ba192e046bda35",
+            1,
+            HTTPStatus.NOT_FOUND,
+            True,
+        ),
+        (
+            "maestro:b9856de6a9d2099f438c8946f3ba192e046bda35",
+            None,
+            HTTPStatus.NOT_FOUND,
+            True,
+        ),
     ],
 )
 def test_issue_tests(issue_id, issue_version, status_code, has_error_body):
@@ -268,7 +283,12 @@ def test_issue_tests(issue_id, issue_version, status_code, has_error_body):
     "issue_id, issue_version, status_code, has_error_body",
     [
         ("maestro:2ff8fe94f6d53f39321d4a37fe15801cedc93573", 1, HTTPStatus.OK, False),
-        ("maestro:2ff8fe94f6d53f39321d4a37fe15801cedc93573", 0, HTTPStatus.OK, True),
+        (
+            "maestro:2ff8fe94f6d53f39321d4a37fe15801cedc93573",
+            0,
+            HTTPStatus.NOT_FOUND,
+            True,
+        ),
         (
             "maestro:2ff8fe94f6d53f39321d4a37fe15801cedc93573",
             None,

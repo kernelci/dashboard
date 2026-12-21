@@ -1,4 +1,4 @@
-import type { AxiosRequestConfig } from 'axios';
+import { HttpStatusCode, isAxiosError, type AxiosRequestConfig } from 'axios';
 
 import type { ResponseData } from '@/types/general';
 
@@ -13,6 +13,26 @@ export class ApiError extends Error {
     this.name = 'ApiError';
   }
 }
+
+http.interceptors.response.use(
+  response => response,
+  error => {
+    if (
+      isAxiosError(error) &&
+      error.response?.status === HttpStatusCode.NotFound
+    ) {
+      const data: unknown = error.response.data;
+      const message =
+        typeof data === 'object' && data !== null
+          ? (data as { error?: unknown }).error
+          : undefined;
+      if (typeof message === 'string') {
+        return Promise.reject(new ApiError(`404:${message}`, data));
+      }
+    }
+    return Promise.reject(error);
+  },
+);
 
 export class RequestData {
   static async get<T>(url: string, config?: AxiosRequestConfig): Promise<T> {

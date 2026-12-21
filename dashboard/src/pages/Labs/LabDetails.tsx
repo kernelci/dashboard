@@ -195,7 +195,9 @@ const TableSlot = ({
     return <MemoizedSectionError isLoading />;
   }
   if (errorMessage) {
-    return <MemoizedSectionError errorMessage={errorMessage} />;
+    return (
+      <MemoizedSectionError isLoading={false} errorMessage={errorMessage} />
+    );
   }
   return <>{children}</>;
 };
@@ -502,7 +504,11 @@ const LabDetails = (): JSX.Element => {
         {details.isLoading ? (
           <MemoizedSectionError isLoading />
         ) : details.isError ? (
-          <MemoizedSectionError errorMessage={details.error.message} />
+          <MemoizedSectionError
+            isLoading={false}
+            errorMessage={details.error.message}
+            emptyLabel="labDetails.notFound"
+          />
         ) : showEmpty ? (
           <div data-test-id="lab-details-empty">
             <MemoizedSectionError

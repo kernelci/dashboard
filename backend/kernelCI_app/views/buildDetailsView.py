@@ -6,13 +6,15 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from kernelCI_app.constants.localization import ClientStrings
-from kernelCI_app.helpers.errorHandling import create_api_error_response
+from kernelCI_app.helpers.errorHandling import missing_resource
 from kernelCI_app.queries.build import get_build_details
 from kernelCI_app.typeModels.buildDetails import BuildDetailsResponse
 from kernelCI_app.typeModels.commonOpenApiParameters import BUILD_ID_PATH_PARAM
 
 
 class BuildDetails(APIView):
+    has_missing_resource = True
+
     @extend_schema(
         parameters=[BUILD_ID_PATH_PARAM],
         responses=BuildDetailsResponse,
@@ -21,9 +23,9 @@ class BuildDetails(APIView):
         records = get_build_details(build_id)
 
         if not records:
-            return create_api_error_response(
-                error_message=ClientStrings.BUILD_DETAILS_NOT_FOUND,
-                status_code=HTTPStatus.OK,
+            return missing_resource(
+                {"error": ClientStrings.BUILD_DETAILS_NOT_FOUND},
+                resource="build",
             )
 
         try:

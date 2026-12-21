@@ -29,15 +29,18 @@ class TestBuildTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data[0]["id"], base_test_data["id"])
 
+    @patch("kernelCI_app.views.buildTestsView.Builds.objects")
     @patch("kernelCI_app.views.buildTestsView.get_build_tests")
-    def test_get_build_tests_not_found(self, mock_get_build_tests):
-        """Test build tests not found."""
+    def test_get_build_tests_not_found(self, mock_get_build_tests, mock_builds):
+        """A missing build is 404."""
         mock_get_build_tests.return_value = None
+        mock_builds.filter.return_value.exists.return_value = False
 
         request = self.factory.get(self.url)
         response = self.view.get(request, build_id=self.build_id)
 
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.data["resource"], "build")
         self.assertIn("error", response.data)
 
     @patch("kernelCI_app.views.buildTestsView.send_discord_notification")

@@ -212,20 +212,25 @@ class TestTreeDetailsSummaryRollupFallback(SimpleTestCase):
         mock_get_legacy_data,
         mock_out,
     ):
-        """When both builds and rollup are empty the guard clause returns a no-results
-        error without attempting the legacy query."""
+        """An existing checkout with no rows is an empty summary, not a missing tree."""
         mock_get_rollup.return_value = []
         mock_get_builds.return_value = []
 
-        with patch(
-            "kernelCI_app.views.treeDetailsSummaryView.get_tree_not_found",
-            return_value=None,
+        with (
+            patch(
+                "kernelCI_app.helpers.errorHandling.get_tree_not_found",
+                return_value=None,
+            ),
+            patch(
+                "kernelCI_app.views.treeDetailsSummaryView.send_discord_notification"
+            ) as mock_notify,
         ):
             response = self.view.get(self._make_request(), commit_hash=COMMIT_HASH)
 
         self.assertEqual(response.status_code, 200)
-        self.assertIn("error", response.data)
+        self.assertNotIn("error", response.data)
 
+        mock_notify.assert_not_called()
         mock_get_legacy_data.assert_not_called()
         mock_out.assert_not_called()
 
