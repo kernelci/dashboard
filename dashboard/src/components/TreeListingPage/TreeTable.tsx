@@ -273,6 +273,7 @@ export function TreeTable({
   const { pagination, paginationUpdater } = usePaginationState(
     'treeListing',
     listingSize,
+    treeTableRows.length,
   );
 
   const orderedData = useMemo(() => {

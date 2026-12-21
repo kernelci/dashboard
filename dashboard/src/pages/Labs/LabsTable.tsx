@@ -132,6 +132,7 @@ export function LabsTable({
   const { pagination, paginationUpdater } = usePaginationState(
     'labsListing',
     listingSize,
+    labTableRows.length,
   );
 
   const handleSortingChange: OnChangeFn<SortingState> = updater => {
