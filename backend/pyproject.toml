@@ -23,6 +23,7 @@ dependencies = [
     "redis[hiredis]>=5.2.1,<6",
     "kcidb_io",
     "prometheus-client>=0.23.1,<0.24",
+    "procrastinate[django]>=3.12,<4",
 ]
 
 [dependency-groups]
